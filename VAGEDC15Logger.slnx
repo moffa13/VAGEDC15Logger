@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="VAGEDC15Logger/VAGEDC15Logger.vcxproj" Id="e4d8c6be-c927-4432-a471-ff42e85eace0" />
+</Solution>
