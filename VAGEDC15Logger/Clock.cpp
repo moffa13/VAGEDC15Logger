@@ -8,6 +8,6 @@ void Clock::wait(int ms)
 {
 
 	auto start = steady_clock::now();
-	while (steady_clock::now() < start + microseconds(ms*1000));
+	while (steady_clock::now() < start + microseconds(ms * 1000));
 
 }

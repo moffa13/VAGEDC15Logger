@@ -33,7 +33,8 @@ int main(int argc, char* argv[])
             IKWP kwp{ std::move(ftdi)};
             KWP2000 kwp2000{kwp};
 
-            kwp.init5baud();
+            Logger::log("Attempting 5 baud init...");
+            kwp.init5baud(0x01);
             
         }
     }

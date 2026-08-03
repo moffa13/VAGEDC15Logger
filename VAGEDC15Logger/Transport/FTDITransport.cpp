@@ -259,3 +259,10 @@ void FTDITransport::setBreak(bool on)
 	check(status, "FT_SetBreakOn/Off");
 
 }
+
+void FTDITransport::emptyRXBuffer()
+{
+	ensureOpen();
+	FT_STATUS status = FT_Purge(_handle, FT_PURGE_RX);
+	check(status, "FT_Purge");
+}

@@ -11,7 +11,7 @@ public:
 	IKWP(std::unique_ptr<ITransport> transport);
 	void writeByte(uint8_t byte);
 	void readByte();
-	void init5baud();
+	void init5baud(uint8_t byte, bool parityEven = false);
 
 private:
 		std::unique_ptr<ITransport> _transport;

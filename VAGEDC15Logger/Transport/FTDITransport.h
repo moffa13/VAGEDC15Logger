@@ -34,5 +34,9 @@ private:
     // Hérité via ITransport
     void setBreak(bool on) override;
 
+
+    // Hérité via ITransport
+    void emptyRXBuffer() override;
+
 };
 

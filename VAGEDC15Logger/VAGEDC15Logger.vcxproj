@@ -150,6 +150,7 @@
     <ClCompile Include="Protocol\IKWP.cpp" />
     <ClCompile Include="Protocol\KWP2000.cpp" />
     <ClCompile Include="Transport\FTDITransport.cpp" />
+    <ClCompile Include="Transport\Utilities.cpp" />
     <ClCompile Include="VAGEDC15Logger.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -159,6 +160,7 @@
     <ClInclude Include="Protocol\KWP2000.h" />
     <ClInclude Include="Transport\FTDITransport.h" />
     <ClInclude Include="Transport\ITransport.h" />
+    <ClInclude Include="Transport\Utilities.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
