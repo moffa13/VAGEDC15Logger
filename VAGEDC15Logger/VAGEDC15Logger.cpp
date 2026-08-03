@@ -3,8 +3,11 @@
 
 #include <iostream>
 #include <format>
+#include <memory>
 #include "Logger.h"
 #include "Transport/FTDITransport.h"
+#include "Protocol/KWP2000.h"
+#include "Protocol/IKWP.h"
 
 void printUsage();
 
@@ -19,13 +22,18 @@ int main(int argc, char* argv[])
         if (cmd == "log") {
             Logger::log("Logging");
             FTDITransport::printDevices();
-            FTDITransport ftdi{"A6000001"};
-            if (ftdi.open()) {
+            auto ftdi = std::make_unique<FTDITransport>("A6000001", 9600);
+            if (ftdi->open()) {
                 Logger::log("Successfully connected to FTDI interface");
             }
             else {
                 Logger::log("Error opening FTDI interface");
             }
+
+            IKWP kwp{ std::move(ftdi)};
+            KWP2000 kwp2000{kwp};
+
+            kwp.init5baud();
             
         }
     }

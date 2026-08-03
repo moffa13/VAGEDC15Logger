@@ -7,11 +7,31 @@
 #include <vector>
 #include <array>
 
-FTDITransport::FTDITransport(std::string serialno) : _serialno(std::move(serialno))
+FTDITransport::FTDITransport(std::string serialno, int baudRate) : _serialno(std::move(serialno)), _baudRate(baudRate), _handle(nullptr)
 {
 
+}
 
+FTDITransport::~FTDITransport()
+{
+	if (_handle)
+		FT_Close(_handle);
+}
 
+void FTDITransport::check(FT_STATUS status, std::string_view operation)
+{
+	if (status != FT_OK)
+	{
+		throw std::runtime_error(
+			std::format("{} failed (status={})", operation, status)
+		);
+	}
+}
+
+void FTDITransport::ensureOpen() const
+{
+	if (_handle == nullptr)
+		throw std::logic_error("Serial port is not open");
 }
 
 void FTDITransport::printDevices()
@@ -25,12 +45,12 @@ void FTDITransport::printDevices()
 		FT_LIST_NUMBER_ONLY
 	);
 
-	if (status != FT_OK) {
-		throw std::runtime_error("FT_ListDevices failed");
-		return;
-	}
+	check(status, "FT_ListDevices");
 
 	Logger::log(std::format("Number of connected devices: {}", nbConnectedDevices));
+
+	if (nbConnectedDevices == 0)
+		return;
 
 	std::vector<std::array<char, 64>> devices(nbConnectedDevices);
 	std::vector<char*> ptrs(nbConnectedDevices);
@@ -47,10 +67,7 @@ void FTDITransport::printDevices()
 		FT_LIST_ALL | FT_OPEN_BY_SERIAL_NUMBER
 	);
 
-	if (status != FT_OK) {
-		throw std::runtime_error("FT_ListDevices failed");
-		return;
-	}
+	check(status, "FT_ListDevices");
 
 	
 	for (DWORD i = 0; i < nbConnectedDevices; i++)
@@ -63,23 +80,182 @@ void FTDITransport::printDevices()
 
 bool FTDITransport::open() {
 
-	FT_HANDLE handle;
-
 	FT_STATUS status = FT_OpenEx(
 		(PVOID)_serialno.c_str(),
 		FT_OPEN_BY_SERIAL_NUMBER,
-		&handle
+		&_handle
 	);
 
-	if (status == FT_OK) {
-		return true;
+	if (status != FT_OK) {
+		return false;
 	}
 
-	return false;
+	setBaudRate(_baudRate);
+	setParity(PARITY_NONE);
+	setFlowControl(FT_FLOW_NONE, 0, 0);
+	setLatencyTimer(1);
+	setRts(false);
+	setDtr(true);
+
+	return true;
 }
 
-void FTDITransport::read(uint8_t* data, size_t len)
-{}
+uint32_t FTDITransport::read(uint8_t* data, size_t len)
+{
+	ensureOpen();
 
-void FTDITransport::write(const uint8_t * data, size_t len)
-{}
+	DWORD bytesRead;
+	FT_STATUS status = FT_Read(_handle, data, len, &bytesRead);
+
+	check(status, "FT_Read");
+
+	return bytesRead;
+}
+uint32_t FTDITransport::write(const uint8_t * data, size_t len)
+{
+
+	ensureOpen();
+
+	DWORD bytesWritten;
+	FT_STATUS status = FT_Write(_handle, const_cast<void*>(static_cast<const void*>(data)), len, &bytesWritten);
+
+	check(status, "FT_Write");
+
+	return bytesWritten;
+}
+
+void FTDITransport::setBaudRate(int baudRate)
+{
+
+	ensureOpen();
+
+	FT_STATUS status = FT_SetBaudRate(
+		_handle,
+		baudRate
+	);
+
+	check(status, "FT_SetBaudRate");
+
+	_baudRate = baudRate;
+
+}
+
+void FTDITransport::setFlowControl(uint16_t usFlowControl, uint8_t uXonChar, uint8_t uXoffChar) {
+
+	ensureOpen();
+
+	if (usFlowControl != FT_FLOW_NONE && usFlowControl != FT_FLOW_RTS_CTS && usFlowControl != FT_FLOW_DTR_DSR && usFlowControl != FT_FLOW_XON_XOFF) {
+		throw std::invalid_argument(
+			"Undefined parity"
+		);
+	}
+	FT_STATUS status = FT_SetFlowControl(
+		_handle,
+		FT_FLOW_NONE,
+		0,
+		0
+	);
+
+	check(status, "FT_SetFlowControl");
+}
+
+void FTDITransport::setLatencyTimer(uint8_t latency)
+{
+
+	ensureOpen();
+
+
+	FT_STATUS status = FT_SetLatencyTimer(_handle, latency);
+
+	check(status, "FT_SetLatencyTimer");
+
+}
+
+void FTDITransport::setParity(UCHAR parity)
+{
+
+	ensureOpen();
+
+
+	if (parity != FT_PARITY_NONE && parity != FT_PARITY_ODD && parity != FT_PARITY_EVEN) {
+		throw std::invalid_argument(
+			"Undefined parity"
+		);
+	}
+
+	FT_STATUS status = FT_SetDataCharacteristics(
+		_handle,
+		FT_BITS_8,
+		FT_STOP_BITS_1,
+		parity
+	);
+
+	check(status, "FT_SetDataCharacteristics");
+
+}
+
+void FTDITransport::setDtr(bool on)
+{
+
+	ensureOpen();
+
+	FT_STATUS status;
+
+	if (on) {
+		status = FT_SetDtr(
+			_handle
+		);
+	}
+	else {
+		status = FT_ClrDtr(
+			_handle
+		);
+	}
+
+	check(status, "FT_Set/ClrDtr");
+
+}
+
+void FTDITransport::setRts(bool on)
+{
+	ensureOpen();
+
+	FT_STATUS status;
+
+	if (on) {
+		status = FT_SetRts(
+			_handle
+		);
+	}
+	else {
+		status = FT_ClrRts(
+			_handle
+		);
+	}
+
+	check(status, "FT_Set/ClrRts");
+
+
+}
+
+void FTDITransport::setBreak(bool on)
+{
+
+	ensureOpen();
+
+	FT_STATUS status;
+
+	if (on) {
+		status = FT_SetBreakOn(
+			_handle
+		);
+	}
+	else {
+		status = FT_SetBreakOff(
+			_handle
+		);
+	}
+
+	check(status, "FT_SetBreakOn/Off");
+
+}

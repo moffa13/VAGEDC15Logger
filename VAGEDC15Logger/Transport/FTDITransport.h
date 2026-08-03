@@ -11,14 +11,28 @@ class FTDITransport :
 
 
 public:
-    FTDITransport(std::string serialno);
+    FTDITransport(std::string serialno, int baudRate);
+    ~FTDITransport();
+    static void check(FT_STATUS status, std::string_view operation);
+    void ensureOpen() const;
     static void printDevices();
     bool open() override;
-    virtual void read(uint8_t* data, size_t len) override;
-    virtual void write(const uint8_t* data, size_t len) override;
+    virtual uint32_t read(uint8_t* data, size_t len) override;
+    virtual uint32_t write(const uint8_t* data, size_t len) override;
+    virtual void setBaudRate(int baudRate) override;
+    void setFlowControl(uint16_t usFlowControl, uint8_t uXonChar, uint8_t uXoffChar);
+    void setLatencyTimer(uint8_t latency);
+    virtual void setParity(uint8_t parity) override;
+    virtual void setDtr(bool on) override;
+    virtual void setRts(bool on) override;
 private:
     FT_HANDLE _handle;
     std::string _serialno;
+    int _baudRate;
+
+
+    // Hérité via ITransport
+    void setBreak(bool on) override;
 
 };
 
