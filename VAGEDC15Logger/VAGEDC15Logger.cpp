@@ -6,8 +6,10 @@
 #include <memory>
 #include "Logger.h"
 #include "Transport/FTDITransport.h"
+#include "Protocol/KWP1281.h"
 #include "Protocol/KWP2000.h"
 #include "Protocol/IKWP.h"
+#include "Protocol/KWP1281Block.h"
 
 void printUsage();
 
@@ -22,19 +24,38 @@ int main(int argc, char* argv[])
         if (cmd == "log") {
             Logger::log("Logging");
             FTDITransport::printDevices();
-            auto ftdi = std::make_unique<FTDITransport>("A6000001", 9600);
+            auto ftdi = std::make_shared<FTDITransport>("A6000001", 9600);
             if (ftdi->open()) {
                 Logger::log("Successfully connected to FTDI interface");
+                KWP1281 kwp1281{ ftdi };
+                KWP2000 kwp2000{ ftdi };
+              
+                Logger::log("Attempting 5 baud init...");
+                if (kwp1281.wakeUp(0x01)) {
+                    Logger::log("Successfully entered kwp1281 into session");
+
+
+                    auto response = kwp1281.readBlock();
+                    Logger::log(std::format("ECU identification: {}", std::string{ reinterpret_cast<char*>(response.data.data())}));
+
+
+                    /*KWP1281Block endBlock;
+                    endBlock.counter = 0x00;
+                    endBlock.type = 0x06;
+                    try {
+                        kwp1281.sendBlock(endBlock);
+                    }
+                    catch (std::exception e) {
+                        Logger::log(e.what());
+                    }*/
+                    
+                }
             }
             else {
                 Logger::log("Error opening FTDI interface");
             }
 
-            IKWP kwp{ std::move(ftdi)};
-            KWP2000 kwp2000{kwp};
 
-            Logger::log("Attempting 5 baud init...");
-            kwp.init5baud(0x01);
             
         }
     }

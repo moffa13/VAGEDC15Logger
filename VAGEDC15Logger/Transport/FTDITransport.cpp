@@ -97,6 +97,8 @@ bool FTDITransport::open() {
 	setRts(false);
 	setDtr(true);
 
+	//setTimeouts(100, 100);
+
 	return true;
 }
 
@@ -258,6 +260,12 @@ void FTDITransport::setBreak(bool on)
 
 	check(status, "FT_SetBreakOn/Off");
 
+}
+
+void FTDITransport::setTimeouts(uint32_t readTimeout, uint32_t writeTimeout) {
+	ensureOpen();
+	FT_STATUS status = FT_SetTimeouts(_handle, readTimeout, writeTimeout);
+	check(status, "FT_SetTimeouts");
 }
 
 void FTDITransport::emptyRXBuffer()

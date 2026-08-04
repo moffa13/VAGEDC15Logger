@@ -29,13 +29,8 @@ private:
     FT_HANDLE _handle;
     std::string _serialno;
     int _baudRate;
-
-
-    // Hérité via ITransport
     void setBreak(bool on) override;
-
-
-    // Hérité via ITransport
+    void setTimeouts(uint32_t readTimeout, uint32_t writeTimeout);
     void emptyRXBuffer() override;
 
 };

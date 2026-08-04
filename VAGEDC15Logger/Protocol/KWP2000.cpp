@@ -1,5 +1,9 @@
 #include "KWP2000.h"
 
-KWP2000::KWP2000(IKWP& kwp) : _kwp
-(kwp)
-{}
+
+bool KWP2000::wakeUp(int controllerAddress)
+{
+
+	return false;
+
+}

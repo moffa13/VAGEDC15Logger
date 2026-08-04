@@ -8,11 +8,12 @@
 
 class IKWP {
 public:
-	IKWP(std::unique_ptr<ITransport> transport);
+	IKWP(std::shared_ptr<ITransport> transport);
+	virtual bool wakeUp(int controllerAddress) = 0;
+protected:
 	void writeByte(uint8_t byte);
 	void readByte();
 	void init5baud(uint8_t byte, bool parityEven = false);
-
+	std::shared_ptr<ITransport> _transport;
 private:
-		std::unique_ptr<ITransport> _transport;
 };

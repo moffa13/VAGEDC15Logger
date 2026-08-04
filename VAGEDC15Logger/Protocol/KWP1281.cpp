@@ -1,0 +1,132 @@
+#include "KWP1281.h"
+#include "../Transport/Utilities.h"
+#include "../Clock.h"
+#include "KWP1281Block.h"
+
+#include <iostream>
+#include <cassert>
+#include <bitset>
+#include <format>
+
+
+bool KWP1281::wakeUp(int controllerAddress)
+{
+
+	init5baud(controllerAddress);
+
+	_transport->emptyRXBuffer();
+
+	uint8_t respByte;
+
+	auto read = _transport->read(&respByte, 1);
+
+	if (read == 0 || respByte != INIT_5_BAUD_WAKEUP_SYNC_BYTE) {
+		return false;
+	}
+
+	uint8_t kw1, kw2;
+
+	read = _transport->read(&kw1, 1);
+
+	read = _transport->read(&kw2, 1);
+
+	uint16_t version = ((kw2 & 0x7F) << 7) | (kw1 & 0x7F);
+
+	Clock::wait(25);
+
+	sendComplement(kw2);
+
+	if (version == 1281) {
+		return true;
+	}
+	else {
+		return false;
+	}
+
+	
+}
+
+void KWP1281::sendComplement(uint8_t byte) {
+
+	byte = static_cast<uint8_t>(~byte);
+
+	writeByte(byte);
+}
+
+void KWP1281::writeByte(uint8_t byte) {
+	_transport->write(&byte, 1);
+	uint8_t echoByte;
+	_transport->read(&echoByte, 1);
+	if (echoByte != byte) {
+		throw std::logic_error{ "Error receiving echo, value mismatch" };
+	}
+}
+
+void KWP1281::sendBlock(KWP1281Block& block)
+{
+
+	auto bytes = block.serialize();
+
+	for (auto byte : bytes) {
+		sendByteACK(byte);
+	}
+
+}
+
+KWP1281Block KWP1281::readBlock()
+{
+
+	KWP1281Block result;
+
+	uint8_t len = readByteACK();
+
+	result.counter = readByteACK();
+
+	result.title = readByteACK();
+		
+	for (uint8_t i{ 0 }; i < len - 3; ++i) {
+		result.data.push_back(readByteACK());
+	}
+
+	uint8_t end = readByteACK();
+
+	if (end != 0x03) {
+		throw std::logic_error{ "End of block is not 0x03" };
+	}
+	
+
+	return result;
+
+}
+
+uint8_t KWP1281::readByteACK()
+{
+
+	uint8_t readByte;
+	_transport->read(&readByte, 1);
+	sendComplement(readByte);
+	return readByte;
+
+}
+
+void KWP1281::sendByteACK(uint8_t byte)
+{
+
+	writeByte(byte);
+	readACK(byte);
+
+}
+
+void KWP1281::readACK(uint8_t byte) {
+
+	uint8_t readByte;
+	byte = static_cast<uint8_t>(~byte);
+
+	_transport->read(&readByte, 1);
+	if (readByte != byte) {
+		throw std::logic_error{std::format("KWP 1281 ACK Failed, received 0x{:X} instead of 0x{:X}", readByte, byte)};
+	}
+	else {
+		std::cout << "Success ACK";
+	}
+}
