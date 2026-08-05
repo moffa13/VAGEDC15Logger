@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IKWP.h"
+#include "../IKWP.h"
 
 class KWP2000 : public IKWP
 {

@@ -1,6 +1,6 @@
 #include "KWP1281.h"
-#include "../Transport/Utilities.h"
-#include "../Clock.h"
+#include "../../Transport/Utilities.h"
+#include "../../Clock.h"
 #include "KWP1281Block.h"
 #include "KWP1281ACKBlock.h"
 
@@ -33,8 +33,6 @@ bool KWP1281::wakeUp(int controllerAddress)
 
 	uint16_t version = ((kw2 & 0x7F) << 7) | (kw1 & 0x7F);
 
-	Clock::wait(25);
-
 	sendComplement(kw2);
 
 	if (version == 1281) {
@@ -45,6 +43,35 @@ bool KWP1281::wakeUp(int controllerAddress)
 	}
 
 	
+}
+
+std::string KWP1281::connect(int controllerAddress)
+{
+
+	_count = 0; // In case we reconnect to the control unit
+	Clock::wait(2200); // Wait this amount of time to be sure not to fall inside KWP2000
+
+	if (!wakeUp(controllerAddress)) {
+		throw std::runtime_error{ "5 baud init failed" };
+	}
+
+	auto blocks = readBlocks();
+	return parseInitBlocks(blocks);
+}
+
+void KWP1281::disconnect()
+{
+	KWP1281Block endBlock;
+	endBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitle::END_OF_COMMUNICATION);
+	sendBlock(endBlock);
+}
+
+std::string KWP1281::requestECUID() {
+	KWP1281Block ecuIDBlock;
+	ecuIDBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitle::ECU_ID);
+	sendBlock(ecuIDBlock);
+	auto response = readBlocks();
+	return parseInitBlocks(response);
 }
 
 std::string KWP1281::parseInitBlocks(const std::vector<KWP1281Block>& blocks)
@@ -92,6 +119,19 @@ void KWP1281::sendBlock(KWP1281Block& block)
 	}
 
 	writeByte(0x03);
+
+}
+
+void KWP1281::sendACKBlockKeepAlive()
+{
+
+	sendACKBlock();
+	const auto response = readBlock();
+
+	if (response.title != static_cast<uint8_t>(KWP1281Block::BlockTitle::ACK)) {
+		throw std::logic_error{ std::format(
+			"Keep-alive: expected ACK (0x09), got 0x{:X}", response.title) };
+	}
 
 }
 

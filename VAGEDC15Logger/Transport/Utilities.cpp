@@ -3,6 +3,10 @@
 #include <iostream>
 #include <string>
 
+/*assert(Utilities::matchParity(0b01110000, true) == 0b11110000);
+assert(Utilities::matchParity(0b01110000, false) == 0b01110000);
+assert(Utilities::matchParity(0b01110001, true) == 0b01110001);
+assert(Utilities::matchParity(0b01110001, false) == 0b11110001);*/
 uint8_t Utilities::matchParity(uint8_t byte, bool even)
 {
     byte = byte & 0x7F;
@@ -19,10 +23,7 @@ uint8_t Utilities::matchParity(uint8_t byte, bool even)
 }
 
 void Utilities::debugByte(std::string name, uint8_t byte) {
-    std::cout << name << ": " << static_cast<int>(byte) << std::endl;
+    std::cout << name << ": " << "0x" << std::hex << static_cast<int>(byte) << std::endl;
 }
 
-/*assert(Utilities::matchParity(0b01110000, true) == 0b11110000);
-assert(Utilities::matchParity(0b01110000, false) == 0b01110000);
-assert(Utilities::matchParity(0b01110001, true) == 0b01110001);
-assert(Utilities::matchParity(0b01110001, false) == 0b11110001);*/
+

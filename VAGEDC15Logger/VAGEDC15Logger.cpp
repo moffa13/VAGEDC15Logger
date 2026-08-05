@@ -1,15 +1,19 @@
-// VAGEDC15Logger.cpp : Ce fichier contient la fonction 'main'. L'exécution du programme commence et se termine à cet endroit.
-//
-
 #include <iostream>
 #include <format>
 #include <memory>
+#include <thread>
+#include <chrono>
+
 #include "Logger.h"
-#include "Transport/FTDITransport.h"
-#include "Protocol/KWP1281.h"
-#include "Protocol/KWP2000.h"
+#include "Protocol/KWP1281/KWP1281.h"
+#include "Protocol/KWP2000/KWP2000.h"
+#include "Protocol/ECUSession.h"
 #include "Protocol/IKWP.h"
-#include "Protocol/KWP1281Block.h"
+#include "Protocol/KWP1281/KWP1281Block.h"
+#include "Transport/Utilities.h"
+#include "Transport/FTDITransport.h"
+
+#include "Clock.h"
 
 void printUsage();
 
@@ -27,16 +31,29 @@ int main(int argc, char* argv[])
             auto ftdi = std::make_shared<FTDITransport>("A6000001", 9600);
             if (ftdi->open()) {
                 Logger::log("Successfully connected to FTDI interface");
-                KWP1281 kwp1281{ ftdi };
-                KWP2000 kwp2000{ ftdi };
+                
+                ECUSession kwpTransition{ 0x01, ftdi };
               
                 Logger::log("Attempting 5 baud init...");
-                if (kwp1281.wakeUp(0x01)) {
+
+                std::string ident;
+
+                try {
+                    ident = kwpTransition.connectKWP1281();
                     Logger::log("Successfully entered kwp1281 into session");
-                    auto response = kwp1281.readBlocks();
-                    Logger::log(std::format("ECU identification: {}", kwp1281.parseInitBlocks(response)));
-                    
+                    Logger::log(std::format("ECU identification: {}", ident));
+                    for (int i{ 0 }; i < 5; i++) {
+                        kwpTransition.kwp1281().sendACKBlockKeepAlive();
+                        Logger::log("Keep-alive");
+                        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                    }
+
+                    kwpTransition.kwp1281().disconnect();
                 }
+                catch(std::exception& e){
+                    Logger::log(e.what());
+                }
+                
             }
             else {
                 Logger::log("Error opening FTDI interface");

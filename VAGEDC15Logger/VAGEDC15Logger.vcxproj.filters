@@ -13,9 +13,6 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
-    <Filter Include="Fichiers sources\transport">
-      <UniqueIdentifier>{bd4e9f42-925d-4119-97a1-8fca60d3bc1a}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="VAGEDC15Logger.cpp">
@@ -27,7 +24,7 @@
     <ClCompile Include="Transport\FTDITransport.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
-    <ClCompile Include="Protocol\KWP2000.cpp">
+    <ClCompile Include="Protocol\KWP2000\KWP2000.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
     <ClCompile Include="Protocol\IKWP.cpp">
@@ -39,13 +36,16 @@
     <ClCompile Include="Transport\Utilities.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
-    <ClCompile Include="Protocol\KWP1281.cpp">
+    <ClCompile Include="Protocol\KWP1281\KWP1281.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
-    <ClCompile Include="Protocol\KWP1281Block.cpp">
+    <ClCompile Include="Protocol\KWP1281\KWP1281Block.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
-    <ClCompile Include="Protocol\KWP1281ACKBlock.cpp">
+    <ClCompile Include="Protocol\KWP1281\KWP1281ACKBlock.cpp">
+      <Filter>Fichiers sources</Filter>
+    </ClCompile>
+    <ClCompile Include="Protocol\ECUSession.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
   </ItemGroup>
@@ -59,7 +59,7 @@
     <ClInclude Include="Transport\FTDITransport.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
-    <ClInclude Include="Protocol\KWP2000.h">
+    <ClInclude Include="Protocol\KWP2000\KWP2000.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
     <ClInclude Include="Protocol\IKWP.h">
@@ -71,13 +71,16 @@
     <ClInclude Include="Transport\Utilities.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
-    <ClInclude Include="Protocol\KWP1281.h">
+    <ClInclude Include="Protocol\KWP1281\KWP1281.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
-    <ClInclude Include="Protocol\KWP1281Block.h">
+    <ClInclude Include="Protocol\KWP1281\KWP1281Block.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
-    <ClInclude Include="Protocol\KWP1281ACKBlock.h">
+    <ClInclude Include="Protocol\KWP1281\KWP1281ACKBlock.h">
+      <Filter>Fichiers d%27en-tête</Filter>
+    </ClInclude>
+    <ClInclude Include="Protocol\ECUSession.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
   </ItemGroup>
