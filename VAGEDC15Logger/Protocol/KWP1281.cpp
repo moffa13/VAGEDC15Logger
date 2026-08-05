@@ -2,6 +2,7 @@
 #include "../Transport/Utilities.h"
 #include "../Clock.h"
 #include "KWP1281Block.h"
+#include "KWP1281ACKBlock.h"
 
 #include <iostream>
 #include <cassert>
@@ -46,6 +47,22 @@ bool KWP1281::wakeUp(int controllerAddress)
 	
 }
 
+std::string KWP1281::parseInitBlocks(const std::vector<KWP1281Block>& blocks)
+{
+
+	std::string ecuIDStr{};
+
+	for (const auto& block : blocks) {
+		if (block.title != static_cast<uint8_t>(KWP1281Block::BlockTitle::ASCII)) {
+			throw std::logic_error{ std::format("Not an init block (ascii type) provided, got 0x{:X}", block.title) };
+		}
+		ecuIDStr.insert(ecuIDStr.end(), block.data.begin(), block.data.end());
+	}
+	
+
+	return ecuIDStr;
+}
+
 void KWP1281::sendComplement(uint8_t byte) {
 
 	byte = static_cast<uint8_t>(~byte);
@@ -65,11 +82,24 @@ void KWP1281::writeByte(uint8_t byte) {
 void KWP1281::sendBlock(KWP1281Block& block)
 {
 
-	auto bytes = block.serialize();
+
+	block.counter = ++_count;
+
+	auto bytes = block.serialize(false);
 
 	for (auto byte : bytes) {
 		sendByteACK(byte);
 	}
+
+	writeByte(0x03);
+
+}
+
+void KWP1281::sendACKBlock()
+{
+
+	KWP1281ACKBlock ACKBlock;
+	sendBlock(ACKBlock);
 
 }
 
@@ -79,23 +109,61 @@ KWP1281Block KWP1281::readBlock()
 	KWP1281Block result;
 
 	uint8_t len = readByteACK();
+	//Utilities::debugByte("Len", len);
 
 	result.counter = readByteACK();
+	//Utilities::debugByte("Counter", result.counter);
 
 	result.title = readByteACK();
+	//Utilities::debugByte("Title", result.title);
 		
 	for (uint8_t i{ 0 }; i < len - 3; ++i) {
 		result.data.push_back(readByteACK());
 	}
 
-	uint8_t end = readByteACK();
+	uint8_t end = readByte();
 
 	if (end != 0x03) {
 		throw std::logic_error{ "End of block is not 0x03" };
 	}
 	
+	_count = result.counter;
 
 	return result;
+
+}
+
+std::vector<KWP1281Block> KWP1281::readBlocks()
+{
+	std::vector<KWP1281Block> list;
+
+	while (true) {
+
+		auto block = readBlock();
+		
+		if (	block.title == static_cast<uint8_t>(KWP1281Block::BlockTitle::ACK)
+			||	block.title == static_cast<uint8_t>(KWP1281Block::BlockTitle::NAK)
+		) {
+			break;
+		}
+
+		sendACKBlock();
+		list.push_back(std::move(block));
+
+	}
+
+	
+
+	return list;
+
+}
+
+uint8_t KWP1281::readByte()
+{
+
+	uint8_t readByte;
+	_transport->read(&readByte, 1);
+	return readByte;
 
 }
 
@@ -109,6 +177,7 @@ uint8_t KWP1281::readByteACK()
 
 }
 
+
 void KWP1281::sendByteACK(uint8_t byte)
 {
 
@@ -119,14 +188,12 @@ void KWP1281::sendByteACK(uint8_t byte)
 
 void KWP1281::readACK(uint8_t byte) {
 
+
 	uint8_t readByte;
 	byte = static_cast<uint8_t>(~byte);
 
 	_transport->read(&readByte, 1);
 	if (readByte != byte) {
 		throw std::logic_error{std::format("KWP 1281 ACK Failed, received 0x{:X} instead of 0x{:X}", readByte, byte)};
-	}
-	else {
-		std::cout << "Success ACK";
 	}
 }

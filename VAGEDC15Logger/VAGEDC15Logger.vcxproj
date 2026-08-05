@@ -149,6 +149,7 @@
     <ClCompile Include="Logger.cpp" />
     <ClCompile Include="Protocol\IKWP.cpp" />
     <ClCompile Include="Protocol\KWP1281.cpp" />
+    <ClCompile Include="Protocol\KWP1281ACKBlock.cpp" />
     <ClCompile Include="Protocol\KWP1281Block.cpp" />
     <ClCompile Include="Protocol\KWP2000.cpp" />
     <ClCompile Include="Transport\FTDITransport.cpp" />
@@ -160,6 +161,7 @@
     <ClInclude Include="Logger.h" />
     <ClInclude Include="Protocol\IKWP.h" />
     <ClInclude Include="Protocol\KWP1281.h" />
+    <ClInclude Include="Protocol\KWP1281ACKBlock.h" />
     <ClInclude Include="Protocol\KWP1281Block.h" />
     <ClInclude Include="Protocol\KWP2000.h" />
     <ClInclude Include="Transport\FTDITransport.h" />

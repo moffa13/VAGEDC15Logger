@@ -1,6 +1,6 @@
 #include "KWP1281Block.h"
 
-std::vector<uint8_t> KWP1281Block::serialize() const
+std::vector<uint8_t> KWP1281Block::serialize(bool addEndByte) const
 {
     std::vector<uint8_t> blockData;
 
@@ -10,7 +10,9 @@ std::vector<uint8_t> KWP1281Block::serialize() const
     blockData.push_back(counter);
     blockData.push_back(title);
     blockData.insert(blockData.end(), data.begin(), data.end());
-    blockData.push_back(0x03);
+
+    if(addEndByte)
+        blockData.push_back(0x03);
 
     return blockData;
 }

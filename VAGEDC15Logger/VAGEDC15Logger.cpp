@@ -17,7 +17,7 @@ int main(int argc, char* argv[])
 {
 
     Logger::log("----------- Welcome to VAGEDC15Logger -----------");
-    Logger::breakLine(5);
+    Logger::breakLine(2);
 
     if (argc > 1) {
         std::string cmd{ argv[1] };
@@ -33,21 +33,8 @@ int main(int argc, char* argv[])
                 Logger::log("Attempting 5 baud init...");
                 if (kwp1281.wakeUp(0x01)) {
                     Logger::log("Successfully entered kwp1281 into session");
-
-
-                    auto response = kwp1281.readBlock();
-                    Logger::log(std::format("ECU identification: {}", std::string{ reinterpret_cast<char*>(response.data.data())}));
-
-
-                    /*KWP1281Block endBlock;
-                    endBlock.counter = 0x00;
-                    endBlock.type = 0x06;
-                    try {
-                        kwp1281.sendBlock(endBlock);
-                    }
-                    catch (std::exception e) {
-                        Logger::log(e.what());
-                    }*/
+                    auto response = kwp1281.readBlocks();
+                    Logger::log(std::format("ECU identification: {}", kwp1281.parseInitBlocks(response)));
                     
                 }
             }
