@@ -1,6 +1,7 @@
 #include "KWP1281.h"
 #include "../../Transport/Utilities.h"
 #include "../../Clock.h"
+#include "../../Logger.h"
 #include "KWP1281Block.h"
 #include "KWP1281ACKBlock.h"
 
@@ -97,6 +98,8 @@ void KWP1281::onWakeUp(uint16_t version)
 			"Expected KWP1281, ECU announced {}", version) };
 	}
 
+	Logger::log("Connected to KWP1281 !");
+
 }
 
 void KWP1281::sendACKBlock()
@@ -161,12 +164,6 @@ std::vector<KWP1281Block> KWP1281::readBlocks()
 	return list;
 
 }
-
-int KWP1281::getBaudRate()
-{
-	return 9600;
-}
-
 
 
 uint8_t KWP1281::readByteACK()

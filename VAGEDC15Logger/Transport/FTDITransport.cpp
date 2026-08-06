@@ -6,6 +6,19 @@
 #include <string>
 #include <vector>
 #include <array>
+#include <limits>
+
+static UCHAR toFTDI(Parity p)
+{
+	switch (p) {
+	case Parity::None:  return FT_PARITY_NONE;
+	case Parity::Odd:   return FT_PARITY_ODD;
+	case Parity::Even:  return FT_PARITY_EVEN;
+	case Parity::Mark:  return FT_PARITY_MARK;
+	case Parity::Space: return FT_PARITY_SPACE;
+	}
+	throw std::invalid_argument{ "Unknown parity" };
+}
 
 FTDITransport::FTDITransport(std::string serialno, int baudRate) : _serialno(std::move(serialno)), _baudRate(baudRate), _handle(nullptr)
 {
@@ -56,7 +69,7 @@ void FTDITransport::printDevices()
 	std::vector<char*> ptrs(nbConnectedDevices);
 
 
-	for (int i = 0; i < nbConnectedDevices; i++)
+	for (DWORD i = 0; i < nbConnectedDevices; i++)
 	{
 		ptrs[i] = (devices[i]).data();
 	}
@@ -91,7 +104,7 @@ bool FTDITransport::open() {
 	}
 
 	setBaudRate(_baudRate);
-	setParity(PARITY_NONE);
+	setParity(Parity::None);
 	setFlowControl(FT_FLOW_NONE, 0, 0);
 	setLatencyTimer(1);
 	setRts(false);
@@ -106,8 +119,12 @@ uint32_t FTDITransport::read(uint8_t* data, size_t len)
 {
 	ensureOpen();
 
-	DWORD bytesRead;
-	FT_STATUS status = FT_Read(_handle, data, len, &bytesRead);
+	if (len > (std::numeric_limits<DWORD>::max)()) {
+		throw std::invalid_argument{ "read: length exceeds DWORD range" };
+	}
+
+	DWORD bytesRead{ 0 };
+	FT_STATUS status = FT_Read(_handle, data, static_cast<DWORD>(len), &bytesRead);
 
 	check(status, "FT_Read");
 
@@ -118,8 +135,12 @@ uint32_t FTDITransport::write(const uint8_t * data, size_t len)
 
 	ensureOpen();
 
+	if (len > (std::numeric_limits<DWORD>::max)()) {
+		throw std::invalid_argument{ "read: length exceeds DWORD range" };
+	}
+
 	DWORD bytesWritten;
-	FT_STATUS status = FT_Write(_handle, const_cast<void*>(static_cast<const void*>(data)), len, &bytesWritten);
+	FT_STATUS status = FT_Write(_handle, const_cast<void*>(static_cast<const void*>(data)), static_cast<DWORD>(len), &bytesWritten);
 
 	check(status, "FT_Write");
 
@@ -173,23 +194,16 @@ void FTDITransport::setLatencyTimer(uint8_t latency)
 
 }
 
-void FTDITransport::setParity(UCHAR parity)
+void FTDITransport::setParity(Parity parity)
 {
 
 	ensureOpen();
-
-
-	if (parity != FT_PARITY_NONE && parity != FT_PARITY_ODD && parity != FT_PARITY_EVEN) {
-		throw std::invalid_argument(
-			"Undefined parity"
-		);
-	}
 
 	FT_STATUS status = FT_SetDataCharacteristics(
 		_handle,
 		FT_BITS_8,
 		FT_STOP_BITS_1,
-		parity
+		toFTDI(parity)
 	);
 
 	check(status, "FT_SetDataCharacteristics");

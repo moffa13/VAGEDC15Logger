@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <string>
+#include <format>
 
 /*assert(Utilities::matchParity(0b01110000, true) == 0b11110000);
 assert(Utilities::matchParity(0b01110000, false) == 0b01110000);
@@ -20,10 +21,6 @@ uint8_t Utilities::matchParity(uint8_t byte, bool even)
     }
 
     return byte;
-}
-
-void Utilities::debugByte(std::string name, uint8_t byte) {
-    std::cout << name << ": " << "0x" << std::hex << static_cast<int>(byte) << std::endl;
 }
 
 

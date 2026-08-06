@@ -6,8 +6,6 @@
 
 void KWP2000::onWakeUp(uint16_t version)
 {
-
-	std::cout << version << std::endl;
 	
 	if (version < 2000) {
 		throw std::runtime_error{ std::format(
@@ -19,9 +17,4 @@ void KWP2000::onWakeUp(uint16_t version)
 
 	Logger::log("Connected to KWP2000 !");
 
-}
-
-int KWP2000::getBaudRate()
-{
-	return 10400;
 }

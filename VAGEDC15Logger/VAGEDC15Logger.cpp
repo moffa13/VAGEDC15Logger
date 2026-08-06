@@ -42,10 +42,14 @@ int main(int argc, char* argv[])
                     for (int i{ 0 }; i < 5; i++) {
                         kwpTransition.kwp1281().sendACKBlockKeepAlive();
                         Logger::log("Keep-alive");
-                        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                        Clock::wait(1200);
                     }
 
                     kwpTransition.connectKWP2000();
+
+                    ident = kwpTransition.connectKWP1281();
+                    Logger::log("Successfully entered kwp1281 into session");
+                    Logger::log(std::format("ECU identification: {}", ident));
                 }
                 catch(std::exception& e){
                     Logger::log(e.what());

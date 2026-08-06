@@ -1,6 +1,8 @@
 #pragma once
 #include <cinttypes>
 
+enum class Parity { None, Odd, Even, Mark, Space };
+
 class ITransport {
 
 	public:
@@ -11,8 +13,9 @@ class ITransport {
 		virtual void emptyRXBuffer() = 0;
 		virtual void setBreak(bool on) = 0;
 		virtual void setBaudRate(int baudRate) = 0;
-		virtual void setParity(uint8_t parity) = 0;
+		virtual void setParity(Parity parity) = 0;
 		virtual void setDtr(bool on) = 0;
 		virtual void setRts(bool on) = 0;
 
 };
+

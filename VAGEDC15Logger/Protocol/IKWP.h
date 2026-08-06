@@ -12,8 +12,9 @@ class IKWP {
 public:
 	IKWP(std::shared_ptr<ITransport> transport);
 	void wakeUp(int controllerAddress);
-	virtual int getBaudRate() = 0;
-	inline virtual bool isConnected() final { return _connected; }
+	virtual int getBaudRate() const = 0;
+	virtual std::chrono::milliseconds getTimeout() const = 0;
+	inline virtual bool isConnected() const final { return _connected; }
 	inline virtual std::chrono::steady_clock::time_point getLastActivity() final { return _lastActivity; }
 protected:
 	void writeByte(uint8_t byte);
@@ -22,9 +23,9 @@ protected:
 	void readACK(uint8_t byte);
 	void sendComplement(uint8_t byte);
 	virtual void onWakeUp(uint16_t version) = 0;
-	int _controllerAddress;
-	bool _parityEven = false;
-	bool _connected = false;
+	int _controllerAddress{ -1 };
+	bool _parityEven{ false };
+	bool _connected{ false };
 	std::shared_ptr<ITransport> _transport;
 private:
 	virtual void updateLastActivity() final;

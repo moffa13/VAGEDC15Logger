@@ -7,9 +7,6 @@
 class FTDITransport :
     public ITransport
 {
-
-
-
 public:
     FTDITransport(std::string serialno, int baudRate);
     ~FTDITransport();
@@ -22,7 +19,7 @@ public:
     virtual void setBaudRate(int baudRate) override;
     void setFlowControl(uint16_t usFlowControl, uint8_t uXonChar, uint8_t uXoffChar);
     void setLatencyTimer(uint8_t latency);
-    virtual void setParity(uint8_t parity) override;
+    virtual void setParity(Parity parity) override;
     virtual void setDtr(bool on) override;
     virtual void setRts(bool on) override;
 private:
