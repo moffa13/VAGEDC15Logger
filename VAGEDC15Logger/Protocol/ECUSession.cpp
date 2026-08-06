@@ -1,6 +1,9 @@
 #include "ECUSession.h"
 
-ECUSession::ECUSession(int controllerAddress, std::shared_ptr<ITransport> transport) : _kwp1281(transport), _kwp2000(transport), _controllerAddress(controllerAddress)
+#include "../Clock.h"
+
+ECUSession::ECUSession(int controllerAddress, std::shared_ptr<ITransport> transport) : 
+	_kwp1281(transport), _kwp2000(transport), _controllerAddress(controllerAddress), _transport(transport)
 {
 
 
@@ -15,6 +18,24 @@ std::string ECUSession::connectKWP1281()
 void ECUSession::connectKWP2000()
 {
 
+	if (
+		!_kwp1281.isConnected() ||
+		std::chrono::steady_clock::now() - _kwp1281.getLastActivity() > std::chrono::milliseconds(1000)
+	)
+	{
+		connectKWP1281();
+	}
+
+	
+
+
+	_kwp1281.disconnect();
+
+	Clock::wait(1000);
+
+	_transport->setBaudRate(_kwp2000.getBaudRate());
+
+	_kwp2000.wakeUp(_controllerAddress);
 
 
 }

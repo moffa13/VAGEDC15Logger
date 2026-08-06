@@ -5,20 +5,93 @@
 
 #include <iostream>
 
-IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transport))
+IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transport)), _controllerAddress(-1), _connected(false)
 {
 
 }
 
-void IKWP::writeByte(uint8_t byte)
+void IKWP::wakeUp(int controllerAddress)
+{
+	_controllerAddress = controllerAddress;
+
+	init5baud(controllerAddress);
+
+	_transport->emptyRXBuffer();
+
+	uint8_t respByte{};
+	auto read = _transport->read(&respByte, 1);
+	if (read == 0) {
+		throw std::runtime_error{ "5 baud init: no response from ECU (timeout)" };
+	}
+	if (respByte != INIT_5_BAUD_WAKEUP_SYNC_BYTE) {
+		throw std::runtime_error{ std::format(
+			"5 baud init: got 0x{:02X} instead of 0x{:02X}", respByte, INIT_5_BAUD_WAKEUP_SYNC_BYTE) };
+	}
+
+	uint8_t kw1, kw2;
+
+	read = _transport->read(&kw1, 1);
+
+	read = _transport->read(&kw2, 1);
+
+	uint16_t version = ((kw2 & 0x7F) << 7) | (kw1 & 0x7F);
+
+	Clock::wait(25);
+
+	sendComplement(kw2);
+
+	onWakeUp(version);
+
+}
+
+void IKWP::readACK(uint8_t byte) {
+
+
+	uint8_t readByte;
+	byte = static_cast<uint8_t>(~byte);
+
+	_transport->read(&readByte, 1);
+	if (readByte != byte) {
+		throw std::logic_error{ std::format("Complement read Failed, received 0x{:X} instead of 0x{:X}", readByte, byte) };
+	}
+}
+
+void IKWP::sendComplement(uint8_t byte) {
+
+	byte = static_cast<uint8_t>(~byte);
+
+	writeByte(byte);
+}
+
+void IKWP::onWakeUp(uint16_t version)
+{
+	std::cout << version << std::endl;
+}
+
+uint8_t IKWP::readByte()
 {
 
+	uint8_t readByte;
+	_transport->read(&readByte, 1);
+	updateLastActivity();
+	return readByte;
+
+}
+
+void IKWP::writeByte(uint8_t byte) {
 	_transport->write(&byte, 1);
-	
+	uint8_t echoByte;
+	_transport->read(&echoByte, 1);
+	updateLastActivity();
+	if (echoByte != byte) {
+		throw std::runtime_error{ std::format(
+			"Echo mismatch: sent 0x{:02X}, read back 0x{:02X}", byte, echoByte) };
+	}
 }
-
 void IKWP::init5baud(uint8_t byte, bool parityEven)
 {
+
+	_parityEven = parityEven;
 
 	byte = Utilities::matchParity(byte, parityEven);
 
@@ -34,4 +107,9 @@ void IKWP::init5baud(uint8_t byte, bool parityEven)
 
 	Clock::wait(200);
 
+}
+
+void IKWP::updateLastActivity()
+{
+	_lastActivity = std::chrono::steady_clock::now();
 }

@@ -32,13 +32,10 @@ int main(int argc, char* argv[])
             if (ftdi->open()) {
                 Logger::log("Successfully connected to FTDI interface");
                 
-                ECUSession kwpTransition{ 0x01, ftdi };
-              
-                Logger::log("Attempting 5 baud init...");
-
-                std::string ident;
-
                 try {
+                    ECUSession kwpTransition{ 0x01, ftdi };
+                    Logger::log("Attempting 5 baud init...");
+                    std::string ident;
                     ident = kwpTransition.connectKWP1281();
                     Logger::log("Successfully entered kwp1281 into session");
                     Logger::log(std::format("ECU identification: {}", ident));
@@ -48,7 +45,7 @@ int main(int argc, char* argv[])
                         std::this_thread::sleep_for(std::chrono::milliseconds(500));
                     }
 
-                    kwpTransition.kwp1281().disconnect();
+                    kwpTransition.connectKWP2000();
                 }
                 catch(std::exception& e){
                     Logger::log(e.what());

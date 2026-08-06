@@ -97,7 +97,7 @@ bool FTDITransport::open() {
 	setRts(false);
 	setDtr(true);
 
-	//setTimeouts(100, 100);
+	setTimeouts(10000, 10000);
 
 	return true;
 }

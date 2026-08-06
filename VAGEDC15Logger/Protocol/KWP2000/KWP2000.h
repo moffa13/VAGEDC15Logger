@@ -8,8 +8,8 @@ public:
 	KWP2000(std::shared_ptr<ITransport> transport)
 		: IKWP(transport)
 	{}
-	bool wakeUp(int controllerAddress) override;
+	virtual int getBaudRate() override;
 private:
-
+	virtual void onWakeUp(uint16_t version) override;
 };
 

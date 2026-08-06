@@ -9,41 +9,9 @@
 #include <bitset>
 #include <format>
 
-
-bool KWP1281::wakeUp(int controllerAddress)
-{
-
-	init5baud(controllerAddress);
-
-	_transport->emptyRXBuffer();
-
-	uint8_t respByte;
-
-	auto read = _transport->read(&respByte, 1);
-
-	if (read == 0 || respByte != INIT_5_BAUD_WAKEUP_SYNC_BYTE) {
-		return false;
-	}
-
-	uint8_t kw1, kw2;
-
-	read = _transport->read(&kw1, 1);
-
-	read = _transport->read(&kw2, 1);
-
-	uint16_t version = ((kw2 & 0x7F) << 7) | (kw1 & 0x7F);
-
-	sendComplement(kw2);
-
-	if (version == 1281) {
-		return true;
-	}
-	else {
-		return false;
-	}
-
-	
-}
+KWP1281::KWP1281(std::shared_ptr<ITransport> transport)
+	: IKWP(transport), _count(0)
+{}
 
 std::string KWP1281::connect(int controllerAddress)
 {
@@ -51,12 +19,13 @@ std::string KWP1281::connect(int controllerAddress)
 	_count = 0; // In case we reconnect to the control unit
 	Clock::wait(2200); // Wait this amount of time to be sure not to fall inside KWP2000
 
-	if (!wakeUp(controllerAddress)) {
-		throw std::runtime_error{ "5 baud init failed" };
-	}
+	wakeUp(controllerAddress);
 
-	auto blocks = readBlocks();
-	return parseInitBlocks(blocks);
+	auto blocks = parseInitBlocks(readBlocks());
+
+	_connected = true;
+
+	return blocks;
 }
 
 void KWP1281::disconnect()
@@ -64,6 +33,7 @@ void KWP1281::disconnect()
 	KWP1281Block endBlock;
 	endBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitle::END_OF_COMMUNICATION);
 	sendBlock(endBlock);
+	_connected = false;
 }
 
 std::string KWP1281::requestECUID() {
@@ -88,22 +58,6 @@ std::string KWP1281::parseInitBlocks(const std::vector<KWP1281Block>& blocks)
 	
 
 	return ecuIDStr;
-}
-
-void KWP1281::sendComplement(uint8_t byte) {
-
-	byte = static_cast<uint8_t>(~byte);
-
-	writeByte(byte);
-}
-
-void KWP1281::writeByte(uint8_t byte) {
-	_transport->write(&byte, 1);
-	uint8_t echoByte;
-	_transport->read(&echoByte, 1);
-	if (echoByte != byte) {
-		throw std::logic_error{ "Error receiving echo, value mismatch" };
-	}
 }
 
 void KWP1281::sendBlock(KWP1281Block& block)
@@ -131,6 +85,16 @@ void KWP1281::sendACKBlockKeepAlive()
 	if (response.title != static_cast<uint8_t>(KWP1281Block::BlockTitle::ACK)) {
 		throw std::logic_error{ std::format(
 			"Keep-alive: expected ACK (0x09), got 0x{:X}", response.title) };
+	}
+
+}
+
+void KWP1281::onWakeUp(uint16_t version)
+{
+
+	if (version != 1281) {
+		throw std::runtime_error{ std::format(
+			"Expected KWP1281, ECU announced {}", version) };
 	}
 
 }
@@ -198,14 +162,12 @@ std::vector<KWP1281Block> KWP1281::readBlocks()
 
 }
 
-uint8_t KWP1281::readByte()
+int KWP1281::getBaudRate()
 {
-
-	uint8_t readByte;
-	_transport->read(&readByte, 1);
-	return readByte;
-
+	return 9600;
 }
+
+
 
 uint8_t KWP1281::readByteACK()
 {
@@ -226,14 +188,4 @@ void KWP1281::sendByteACK(uint8_t byte)
 
 }
 
-void KWP1281::readACK(uint8_t byte) {
 
-
-	uint8_t readByte;
-	byte = static_cast<uint8_t>(~byte);
-
-	_transport->read(&readByte, 1);
-	if (readByte != byte) {
-		throw std::logic_error{std::format("KWP 1281 ACK Failed, received 0x{:X} instead of 0x{:X}", readByte, byte)};
-	}
-}

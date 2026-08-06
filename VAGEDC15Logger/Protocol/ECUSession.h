@@ -22,6 +22,7 @@ private:
 	KWP1281 _kwp1281;
 	KWP2000 _kwp2000;
 	int _controllerAddress;
+	std::shared_ptr<ITransport> _transport;
 
 };
 

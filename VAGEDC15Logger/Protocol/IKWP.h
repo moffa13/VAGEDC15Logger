@@ -4,16 +4,29 @@
 
 #include <cinttypes>
 #include <memory>
+#include <chrono>
 
+#define INIT_5_BAUD_WAKEUP_SYNC_BYTE 0x55
 
 class IKWP {
 public:
 	IKWP(std::shared_ptr<ITransport> transport);
-	virtual bool wakeUp(int controllerAddress) = 0;
+	void wakeUp(int controllerAddress);
+	virtual int getBaudRate() = 0;
+	inline virtual bool isConnected() final { return _connected; }
+	inline virtual std::chrono::steady_clock::time_point getLastActivity() final { return _lastActivity; }
 protected:
 	void writeByte(uint8_t byte);
-	void readByte();
+	uint8_t readByte();
 	void init5baud(uint8_t byte, bool parityEven = false);
+	void readACK(uint8_t byte);
+	void sendComplement(uint8_t byte);
+	virtual void onWakeUp(uint16_t version) = 0;
+	int _controllerAddress;
+	bool _parityEven = false;
+	bool _connected = false;
 	std::shared_ptr<ITransport> _transport;
 private:
+	virtual void updateLastActivity() final;
+	std::chrono::steady_clock::time_point _lastActivity;
 };
