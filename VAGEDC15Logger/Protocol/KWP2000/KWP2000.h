@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../IKWP.h"
+#include "KWP2000Message.h"
 
 #include <chrono>
 
@@ -12,8 +13,11 @@ public:
 	{}
 	inline virtual int getBaudRate() const override { return 10400; }
 	inline virtual std::chrono::milliseconds getTimeout() const override { return std::chrono::milliseconds(1000); }
+	KWP2000Message readMessage();
+	void sendMessage(KWP2000Message& message);
 private:
 	virtual void onWakeUp(uint16_t version) override;
-
+	int P3{ 24 };
+	int P4{ 1 };
 };
 

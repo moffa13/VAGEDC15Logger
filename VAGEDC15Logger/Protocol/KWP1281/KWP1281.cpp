@@ -1,5 +1,5 @@
 #include "KWP1281.h"
-#include "../../Transport/Utilities.h"
+#include "../../Protocol/Utilities.h"
 #include "../../Clock.h"
 #include "../../Logger.h"
 #include "KWP1281Block.h"
@@ -98,7 +98,7 @@ void KWP1281::onWakeUp(uint16_t version)
 			"Expected KWP1281, ECU announced {}", version) };
 	}
 
-	Logger::log("Connected to KWP1281 !");
+	Logger::info("Connected to KWP1281 !");
 
 }
 

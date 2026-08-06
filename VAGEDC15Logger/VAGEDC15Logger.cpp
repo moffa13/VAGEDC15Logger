@@ -1,79 +1,97 @@
-#include <iostream>
-#include <format>
-#include <memory>
-#include <thread>
-#include <chrono>
-
 #include "Logger.h"
-#include "Protocol/KWP1281/KWP1281.h"
-#include "Protocol/KWP2000/KWP2000.h"
-#include "Protocol/ECUSession.h"
-#include "Protocol/IKWP.h"
-#include "Protocol/KWP1281/KWP1281Block.h"
-#include "Transport/Utilities.h"
 #include "Transport/FTDITransport.h"
+#include "Protocol/ECUSession.h"
+#include "Diagnostics.h"
+#include "Utilities.h"
 
-#include "Clock.h"
+#include <vector>
 
 void printUsage();
 
 int main(int argc, char* argv[])
 {
 
-    Logger::log("----------- Welcome to VAGEDC15Logger -----------");
+    Logger::print("----------- Welcome to VAGEDC15Logger -----------");
     Logger::breakLine(2);
 
-    if (argc > 1) {
-        std::string cmd{ argv[1] };
-        if (cmd == "log") {
-            Logger::log("Logging");
-            FTDITransport::printDevices();
-            auto ftdi = std::make_shared<FTDITransport>("A6000001", 9600);
-            if (ftdi->open()) {
-                Logger::log("Successfully connected to FTDI interface");
-                
+    try {
+        if (argc > 1) {
+            std::string cmd{ argv[1] };
+            if (cmd == "list") {
+                FTDITransport::printDevices();
+                return 0;
+            }
+
+            std::vector<std::string> needInterface{ "log", "diag" };
+            std::shared_ptr<FTDITransport> ftdi;
+
+            if (Utilities::contains(needInterface, cmd)) {
+
+                //A6000001
+                // .exe log interface
+                if (argc >= 3) {
+                    ftdi = std::make_shared<FTDITransport>(argv[2], 9600);
+                    if (ftdi->open()) {
+                        Logger::info("Successfully connected to FTDI interface");
+                    }
+                    else {
+                        Logger::error("Error opening FTDI interface");
+                        return 2;
+                    }
+                }
+                else {
+                    Logger::error("No interface specified");
+                    printUsage();
+                    return 1;
+                }
+
+
+            }
+
+
+            if (cmd == "log") {
+                Logger::print("--- Logging ---");
+
+
                 try {
                     ECUSession kwpTransition{ 0x01, ftdi };
-                    Logger::log("Attempting 5 baud init...");
+                    Logger::info("Attempting 5 baud init...");
                     std::string ident;
-                    ident = kwpTransition.connectKWP1281();
+                    /*ident = kwpTransition.connectKWP1281();
                     Logger::log("Successfully entered kwp1281 into session");
                     Logger::log(std::format("ECU identification: {}", ident));
                     for (int i{ 0 }; i < 5; i++) {
                         kwpTransition.kwp1281().sendACKBlockKeepAlive();
                         Logger::log("Keep-alive");
                         Clock::wait(1200);
-                    }
+                    }*/
 
-                    kwpTransition.connectKWP2000();
 
-                    ident = kwpTransition.connectKWP1281();
-                    Logger::log("Successfully entered kwp1281 into session");
-                    Logger::log(std::format("ECU identification: {}", ident));
                 }
-                catch(std::exception& e){
-                    Logger::log(e.what());
+                catch (std::exception& e) {
+                    Logger::error(e.what());
                 }
-                
-            }
-            else {
-                Logger::log("Error opening FTDI interface");
-            }
 
-
-            
+            }
+            else if (cmd == "diag") {
+                Diagnostics diag{ ftdi };
+                diag.measureKWP2000Throughput(128);
+            }
+        }
+        else {
+            printUsage();
         }
     }
-    else {
-        printUsage();
+    catch (const std::exception& e) {
+        Logger::error("unhandled exception: {}", e.what());
     }
+
+    
     
 }
 
 void printUsage() {
-
-    Logger::log("You are misusing the command prompt");
-
+    Logger::error("Correct usage: VAGEDC15Logger.exe log/diag/list interface_serial");
 }
 
 // Todo list:

@@ -4,19 +4,14 @@
 
 using namespace std;
 
-void Logger::log(const char* message) {
-
-	cout << message << endl;
-
-}
-
-void Logger::log(std::string_view message)
+void Logger::print(std::string_view message)
 {
-	cout << message << endl;
+	std::cout << message << '\n';
 }
+
 
 void Logger::logByte(std::string_view name, uint8_t byte) {
-	log("{}: 0x{:02X}", name, byte);
+	trace("{}: 0x{:02X}", name, byte);
 }
 
 void Logger::breakLine(int n) {
@@ -28,3 +23,17 @@ void Logger::breakLine(int n) {
 		cout << '\n';
 
 }
+
+void Logger::logLevel(Level l, std::string_view message)
+{
+	if (l < level) {
+		return;
+	}
+
+	std::cout << prefix(l) << message << '\n';
+}
+
+void Logger::trace(std::string_view message) { logLevel(Level::Trace, message); }
+void Logger::debug(std::string_view message) { logLevel(Level::Debug, message); }
+void Logger::info(std::string_view message) { logLevel(Level::Info, message); }
+void Logger::error(std::string_view message) { logLevel(Level::Error, message); }

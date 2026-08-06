@@ -1,7 +1,7 @@
 #include "IKWP.h"
 #include "../Clock.h"
 #include "ftdi/ftd2xx.h"
-#include "../Transport/Utilities.h"
+#include "../Protocol/Utilities.h"
 
 #include <iostream>
 
@@ -93,7 +93,7 @@ void IKWP::init5baud(uint8_t byte, bool parityEven)
 
 	_parityEven = parityEven;
 
-	byte = Utilities::matchParity(byte, parityEven);
+	byte = Protocol::Utilities::matchParity(byte, parityEven);
 
 	_transport->setBreak(true);
 	Clock::wait(200);

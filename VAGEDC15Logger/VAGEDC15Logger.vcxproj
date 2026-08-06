@@ -146,6 +146,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Clock.cpp" />
+    <ClCompile Include="Diagnostics.cpp" />
+    <ClCompile Include="Protocol\KWP2000\KWP2000Message.cpp" />
     <ClCompile Include="Logger.cpp" />
     <ClCompile Include="Protocol\ECUSession.cpp" />
     <ClCompile Include="Protocol\IKWP.cpp" />
@@ -154,11 +156,13 @@
     <ClCompile Include="Protocol\KWP1281\KWP1281Block.cpp" />
     <ClCompile Include="Protocol\KWP2000\KWP2000.cpp" />
     <ClCompile Include="Transport\FTDITransport.cpp" />
-    <ClCompile Include="Transport\Utilities.cpp" />
+    <ClCompile Include="Protocol\Utilities.cpp" />
     <ClCompile Include="VAGEDC15Logger.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Clock.h" />
+    <ClInclude Include="Diagnostics.h" />
+    <ClInclude Include="Protocol\KWP2000\KWP2000Message.h" />
     <ClInclude Include="Logger.h" />
     <ClInclude Include="Protocol\ECUSession.h" />
     <ClInclude Include="Protocol\IKWP.h" />
@@ -168,7 +172,8 @@
     <ClInclude Include="Protocol\KWP2000\KWP2000.h" />
     <ClInclude Include="Transport\FTDITransport.h" />
     <ClInclude Include="Transport\ITransport.h" />
-    <ClInclude Include="Transport\Utilities.h" />
+    <ClInclude Include="Protocol\Utilities.h" />
+    <ClInclude Include="Utilities.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -60,7 +60,7 @@ void FTDITransport::printDevices()
 
 	check(status, "FT_ListDevices");
 
-	Logger::log(std::format("Number of connected devices: {}", nbConnectedDevices));
+	Logger::print(std::format("Number of connected devices: {}", nbConnectedDevices));
 
 	if (nbConnectedDevices == 0)
 		return;
@@ -85,7 +85,7 @@ void FTDITransport::printDevices()
 	
 	for (DWORD i = 0; i < nbConnectedDevices; i++)
 	{
-		Logger::log(std::format("{}: {}", i, ptrs[i]));
+		Logger::print(std::format("{}: {}", i, ptrs[i]));
 	}
 	
 

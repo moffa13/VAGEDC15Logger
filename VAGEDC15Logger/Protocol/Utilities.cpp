@@ -8,7 +8,7 @@
 assert(Utilities::matchParity(0b01110000, false) == 0b01110000);
 assert(Utilities::matchParity(0b01110001, true) == 0b01110001);
 assert(Utilities::matchParity(0b01110001, false) == 0b11110001);*/
-uint8_t Utilities::matchParity(uint8_t byte, bool even)
+uint8_t Protocol::Utilities::matchParity(uint8_t byte, bool even)
 {
     byte = byte & 0x7F;
     bool isOdd = false;
