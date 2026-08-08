@@ -14,6 +14,14 @@ void Logger::logByte(std::string_view name, uint8_t byte) {
 	trace("{}: 0x{:02X}", name, byte);
 }
 
+void Logger::logByte(uint8_t byte) {
+	trace("Byte value: 0x{:02X}", byte);
+}
+
+void Logger::logUInt16(uint16_t w) {
+	trace("Word value: 0x{:04X}", w);
+}
+
 void Logger::breakLine(int n) {
 
 	if (n <= 0)

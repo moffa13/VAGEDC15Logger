@@ -12,6 +12,7 @@ class IKWP {
 public:
 	IKWP(std::shared_ptr<ITransport> transport);
 	void wakeUp(int controllerAddress);
+	ITransport& getTransport();
 	virtual int getBaudRate() const = 0;
 	virtual std::chrono::milliseconds getTimeout() const = 0;
 	inline virtual bool isConnected() const final { return _connected; }

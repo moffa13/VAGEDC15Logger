@@ -32,6 +32,10 @@ public:
 
 	static void logByte(std::string_view name, uint8_t byte);
 
+	static void logByte(uint8_t byte);
+
+	static void logUInt16(uint16_t w);
+
 	static void breakLine(int n);
 
 	static void print(std::string_view message);

@@ -2,6 +2,7 @@
 #include "../Clock.h"
 #include "ftdi/ftd2xx.h"
 #include "../Protocol/Utilities.h"
+#include "../Logger.h"
 
 #include <iostream>
 
@@ -13,6 +14,8 @@ IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transpo
 void IKWP::wakeUp(int controllerAddress)
 {
 	_controllerAddress = controllerAddress;
+
+	Logger::debug("Attempting 5 baud init...");
 
 	init5baud(controllerAddress);
 
@@ -42,6 +45,11 @@ void IKWP::wakeUp(int controllerAddress)
 
 	onWakeUp(version);
 
+}
+
+ITransport& IKWP::getTransport()
+{
+	return *_transport;
 }
 
 void IKWP::readACK(uint8_t byte) {

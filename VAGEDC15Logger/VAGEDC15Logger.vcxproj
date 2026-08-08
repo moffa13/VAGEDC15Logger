@@ -146,7 +146,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Clock.cpp" />
+    <ClCompile Include="Protocol\KWP2000\CustomKWP2000.cpp" />
     <ClCompile Include="Diagnostics.cpp" />
+    <ClCompile Include="EDC15.cpp" />
     <ClCompile Include="Protocol\KWP2000\KWP2000Message.cpp" />
     <ClCompile Include="Logger.cpp" />
     <ClCompile Include="Protocol\ECUSession.cpp" />
@@ -161,7 +163,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Clock.h" />
+    <ClInclude Include="Protocol\KWP2000\CustomKWP2000.h" />
     <ClInclude Include="Diagnostics.h" />
+    <ClInclude Include="EDC15.h" />
     <ClInclude Include="Protocol\KWP2000\KWP2000Message.h" />
     <ClInclude Include="Logger.h" />
     <ClInclude Include="Protocol\ECUSession.h" />

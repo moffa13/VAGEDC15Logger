@@ -3,8 +3,10 @@
 #include "Protocol/ECUSession.h"
 #include "Diagnostics.h"
 #include "Utilities.h"
-
+#include "EDC15.h"
 #include <vector>
+#include "Protocol/KWP2000/CustomKWP2000.h"
+#include "Protocol/KWP1281/KWP1281.h"
 
 void printUsage();
 
@@ -54,18 +56,15 @@ int main(int argc, char* argv[])
 
 
                 try {
-                    ECUSession kwpTransition{ 0x01, ftdi };
-                    Logger::info("Attempting 5 baud init...");
-                    std::string ident;
-                    /*ident = kwpTransition.connectKWP1281();
-                    Logger::log("Successfully entered kwp1281 into session");
-                    Logger::log(std::format("ECU identification: {}", ident));
-                    for (int i{ 0 }; i < 5; i++) {
-                        kwpTransition.kwp1281().sendACKBlockKeepAlive();
-                        Logger::log("Keep-alive");
-                        Clock::wait(1200);
-                    }*/
+                    // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
+                    auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
+                    CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
 
+                    ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
+                    kwpTransition.connectKWP2000();
+                    
+                    customKWP2000.customLogRamSetVars({ 0xC034, 0xF94A, 0xEC38 });
+                    customKWP2000.customLogRead();
 
                 }
                 catch (std::exception& e) {
@@ -74,7 +73,8 @@ int main(int argc, char* argv[])
 
             }
             else if (cmd == "diag") {
-                Diagnostics diag{ ftdi };
+                Logger::level = Logger::Level::Debug;
+                Diagnostics diag{ftdi};
                 diag.measureKWP2000Throughput(128);
             }
         }
