@@ -40,6 +40,11 @@ KWP2000Message KWP2000::readMessage()
 		throw std::runtime_error{std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum)};
 	}
 
+	if (message.sid == 0x7F) {
+		const unsigned nrc = message.data.empty() ? 0 : message.data[1];
+		throw std::logic_error{ std::format("ECU negative response, NRC 0x{:02X}", nrc) };
+	}
+
 	return message;
 }
 

@@ -11,7 +11,7 @@
 #include <format>
 
 KWP1281::KWP1281(std::shared_ptr<ITransport> transport)
-	: IKWP(transport), _count(0)
+	: IKWP(std::move(transport)), _count(0)
 {}
 
 std::string KWP1281::connect(int controllerAddress)

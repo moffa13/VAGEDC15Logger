@@ -11,11 +11,11 @@
 static UCHAR toFTDI(Parity p)
 {
 	switch (p) {
-	case Parity::None:  return FT_PARITY_NONE;
-	case Parity::Odd:   return FT_PARITY_ODD;
-	case Parity::Even:  return FT_PARITY_EVEN;
-	case Parity::Mark:  return FT_PARITY_MARK;
-	case Parity::Space: return FT_PARITY_SPACE;
+		case Parity::None:  return FT_PARITY_NONE;
+		case Parity::Odd:   return FT_PARITY_ODD;
+		case Parity::Even:  return FT_PARITY_EVEN;
+		case Parity::Mark:  return FT_PARITY_MARK;
+		case Parity::Space: return FT_PARITY_SPACE;
 	}
 	throw std::invalid_argument{ "Unknown parity" };
 }

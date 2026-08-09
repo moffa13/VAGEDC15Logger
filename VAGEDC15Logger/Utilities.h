@@ -1,6 +1,9 @@
 #pragma once
 
 #include <vector>
+#include <string_view>
+#include <cctype>
+#include <string>
 
 namespace Utilities
 {
@@ -12,4 +15,7 @@ namespace Utilities
 
 		return std::find(vec.begin(), vec.end(), elem) != vec.end();
 	}
+
+
+	std::string normalize(std::string_view s);
 }

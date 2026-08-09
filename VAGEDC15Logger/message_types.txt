@@ -1,0 +1,39 @@
+xcwCAR..D Umrechnung Drücke für Ausgabe nach OBD II
+xcwCAR..dT Umrechnung Temperaturdifferenz für Ausgabe nach OBD II
+xcwCAR..L Umrechnung Luftmasse in g/s für Ausgabe nach OBD II
+xcwCAR..M Umrechnung Mengen für Ausgabe nach OBD II
+xcwCAR..N Umrechnung Drehzahlen für Ausgabe nach OBD II
+xcwCAR..P Umrechnung Fahrpedalstellung für Ausgabe nach OBD II
+xcwCAR..T Umrechnung Temperaturen für Ausgabe nach OBD II
+xcwCAR..UD Umrechnung Spannungen digital für Ausgabe nach OBD II
+xcwCAR..V Umrechnung Geschwindigkeiten für Ausgabe nach OBD II
+xcwCAR..W Umrechnung Winkel nach OBD II
+xcwCAR..Z Umrechnung Softwaretimer für Ausgabe nach OBD II
+xcwUMR.._1 Umrechnung 1 zu 1
+xcwUMR..256 Umrechnung „High Byte“
+xcwUMR.._B Umrechnung Beschleunigung
+xcwUMR.._D Umrechnung Drücke
+xcwUMR.._E Umrechnung Endstufenvorgaben
+xcwUMR.._I Umrechnung Ströme
+xcwUMR..KT Umrechnung Kraftstofftemperatur f. unnormierte Meßwertausgabe
+xcwUMR.._L Umrechnung Luftmasse
+xcwUMR..LA Umrechnung Last
+xcwUMR..LT Umrechnung Lufttemperatur f. unnormierte Meßwerteausgabe
+xcwUMR.._M Umrechnung Mengen
+xcwUMR..MD Umrechnung Differenzmenge
+xcwUMR.._N Umrechnung Drehzahlen
+xcwUMR.._8 Umrechnung Drehzahlen 8 Bit
+xcwUMR..nD Umrechnung Druck f. unnormierte Meßwertausgabe
+xcwUMR..nL Umrechnung Luftmasse f. unnormierte Meßwertausgabe
+xcwUMR..nW Umrechnung Winkel f. unnormierte Meßwertausgabe
+xcwUMR.._P Umrechnung Fahrpedalstellung
+xcwUMR.._T Umrechnung Temperaturen
+xcwUMR..UA Umrechnung Spannungen analog (=Speisespannung)
+xcwUMR..UD Umrechnung Spannungen digital
+xcwUMR.._V Umrechnung Geschwindigkeiten
+xcwUMR..VB Umrechnung Verbrauch
+xcwUMR.._W Umrechnung Winkel
+xcwUMR.._WR Umrechnung Winkel relativ zu OT
+xcwUMR..WT Umrechnung Wassertemperatur f. unnormierte Meßwertausgabe
+xcwUMR.._Y Umrechnung v zu N
+xcwUMR.._Z Umrechnung Softwaretimer

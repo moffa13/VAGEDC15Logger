@@ -1,0 +1,57 @@
+#pragma once
+
+#include <vector>
+#include <filesystem>
+#include <string_view>
+#include <span>
+#include <unordered_map>
+
+
+struct PatternByte {
+	uint8_t value{};
+	bool wildcard{};
+};
+
+struct Map2D {
+	uint32_t address;
+	uint16_t YID;
+	uint16_t YRamAddr;
+	uint16_t YSize;
+	uint16_t XID;
+	uint16_t XRamAddr;
+	uint16_t XSize;
+	uint16_t size;
+};
+
+struct Map2DList {
+	uint32_t baseAddress;
+	std::vector < Map2D> maps;
+};
+
+class EDC15File
+{
+public:
+	EDC15File(std::filesystem::path const& path);
+	void showAllMaps();
+private:
+	bool isLikelyEmptyCodeblock(uint32_t addr, size_t len);
+	std::pair<uint32_t, std::span<const uint16_t>> getValidCodeBlockSpan();
+	std::span<const uint8_t> getByteBlock(uint32_t addr, size_t len);
+	std::span<const uint16_t> getBlock(uint32_t addr, size_t len);
+	Map2D find2DMap(std::span<const uint16_t> block, uint32_t baseAddr);
+	bool isOldECU() const;
+	std::vector<uint32_t> getCodeblocksAddresses() const;
+	size_t getCodeblockSize() const;
+	static bool isProbableAxisSize(uint16_t s);
+	static bool isProbableBoschID(uint16_t id);
+	static uint16_t reverseIndianness(uint16_t v);
+	std::string toPattern(uint16_t v);
+	uint16_t read(const std::span<const uint16_t>& span, uint32_t offset);
+	Map2DList findMaps();
+	uint16_t getUint16(size_t pos) const;
+	void addAxisRamAddresses(Map2DList& maps);
+
+	std::vector<uint16_t> _flash;
+	std::vector<uint8_t> _flashAsByte;
+};
+

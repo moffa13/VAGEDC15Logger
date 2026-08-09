@@ -112,6 +112,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(ProjectDir)Third-Party\include\</AdditionalIncludeDirectories>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -146,9 +147,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Clock.cpp" />
+    <ClCompile Include="MeasurementCatalog.cpp" />
     <ClCompile Include="Protocol\KWP2000\CustomKWP2000.cpp" />
     <ClCompile Include="Diagnostics.cpp" />
-    <ClCompile Include="EDC15.cpp" />
+    <ClCompile Include="EDC15File.cpp" />
     <ClCompile Include="Protocol\KWP2000\KWP2000Message.cpp" />
     <ClCompile Include="Logger.cpp" />
     <ClCompile Include="Protocol\ECUSession.cpp" />
@@ -159,13 +161,15 @@
     <ClCompile Include="Protocol\KWP2000\KWP2000.cpp" />
     <ClCompile Include="Transport\FTDITransport.cpp" />
     <ClCompile Include="Protocol\Utilities.cpp" />
+    <ClCompile Include="Utilities.cpp" />
     <ClCompile Include="VAGEDC15Logger.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Clock.h" />
+    <ClInclude Include="MeasurementCatalog.h" />
     <ClInclude Include="Protocol\KWP2000\CustomKWP2000.h" />
     <ClInclude Include="Diagnostics.h" />
-    <ClInclude Include="EDC15.h" />
+    <ClInclude Include="EDC15File.h" />
     <ClInclude Include="Protocol\KWP2000\KWP2000Message.h" />
     <ClInclude Include="Logger.h" />
     <ClInclude Include="Protocol\ECUSession.h" />

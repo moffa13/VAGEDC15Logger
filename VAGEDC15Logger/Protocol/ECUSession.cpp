@@ -22,7 +22,7 @@ ECUSession::ECUSession(int controllerAddress, std::shared_ptr<ITransport> transp
 std::string ECUSession::connectKWP1281()
 {
 	//TODO: check if kwp2000 is connected and properly disconnect if so
-	//Clock::wait(5000);
+	Clock::wait(5000);
 
 	_kwp1281->getTransport().setBaudRate(_kwp1281->getBaudRate());
 	return _kwp1281->connect(_controllerAddress);
