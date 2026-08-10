@@ -9,7 +9,7 @@ class Logger
 {
 public:
 
-	enum class Level { Trace, Debug, Info, Error };
+	enum class Level { Trace, Debug, Info, Warning, Error };
 
 	static inline Level level = Level::Debug;
 
@@ -21,6 +21,9 @@ public:
 
 	template<typename... Args>
 	static void info(std::format_string<Args...> format, Args&&... args);
+
+	template<typename... Args>
+	static void warning(std::format_string<Args...> format, Args&&... args);
 
 	template<typename... Args>
 	static void error(std::format_string<Args...> format, Args&&... args);
@@ -43,6 +46,7 @@ public:
 	static void trace(std::string_view message);
 	static void debug(std::string_view message);
 	static void info(std::string_view message);
+	static void warning(std::string_view message);
 	static void error(std::string_view message);
 
 	static void overlay(std::string_view message);
@@ -55,6 +59,7 @@ private:
 			case Level::Trace: return "[TRACE] ";
 			case Level::Debug: return "[DEBUG] ";
 			case Level::Info:  return "[INFO] ";
+			case Level::Warning:  return "[WARN] ";
 			case Level::Error: return "[ERR] ";
 		}
 		return "";
@@ -90,6 +95,12 @@ template<typename ...Args>
 inline void Logger::info(std::format_string<Args...> format, Args&&... args)
 {
 	logLevel(Level::Info, format, std::forward<Args>(args)...);
+}
+
+template<typename ...Args>
+inline void Logger::warning(std::format_string<Args...> format, Args&&... args)
+{
+	logLevel(Level::Warning, format, std::forward<Args>(args)...);
 }
 
 template<typename ...Args>

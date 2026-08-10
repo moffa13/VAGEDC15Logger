@@ -44,6 +44,7 @@ void Logger::logLevel(Level l, std::string_view message)
 void Logger::trace(std::string_view message) { logLevel(Level::Trace, message); }
 void Logger::debug(std::string_view message) { logLevel(Level::Debug, message); }
 void Logger::info(std::string_view message) { logLevel(Level::Info, message); }
+void Logger::warning(std::string_view message) { logLevel(Level::Warning, message); }
 void Logger::error(std::string_view message) { logLevel(Level::Error, message); }
 
 void Logger::overlay(std::string_view message)

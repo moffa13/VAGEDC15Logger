@@ -4,8 +4,16 @@
 #include <vector>
 #include <string>
 
+
+
 class KWP2000Message {
 public:
+
+    enum class MessageSID : uint8_t {
+        STOP_COMMUNICATION = 0x82,
+        ERROR_SID          = 0x7F
+    };
+
     uint8_t format{};
     uint8_t target{};
     uint8_t source{};

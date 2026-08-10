@@ -34,3 +34,4 @@ void Diagnostics::measureKWP2000Throughput(int samples)
         hz, std::chrono::duration<double, std::milli>(dur / samples).count());
 
 }
+

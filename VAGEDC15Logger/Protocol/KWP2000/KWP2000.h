@@ -12,12 +12,14 @@ public:
 		: IKWP(std::move(transport))
 	{}
 	inline virtual int getBaudRate() const override { return 10400; }
-	inline virtual std::chrono::milliseconds getTimeout() const override { return std::chrono::milliseconds(1000); }
+	// KWP2000 on edc15 stops answering between 4500 and 5000 ms
+	inline virtual std::chrono::milliseconds getTimeout() const override { return std::chrono::milliseconds(4000); }
 	KWP2000Message readMessage();
 	void sendMessage(KWP2000Message& message);
+	virtual void disconnect() override;
 private:
 	virtual void onWakeUp(uint16_t version) override;
-	int P3{ 24 };
-	int P4{ 1 };
+	int P3{ 35 };
+	int P4{ 7 };
 };
 

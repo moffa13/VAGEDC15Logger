@@ -1,6 +1,7 @@
 #include "ECUSession.h"
 
 #include "../Clock.h"
+#include "../Logger.h"
 
 #include <memory>
 
@@ -21,8 +22,15 @@ ECUSession::ECUSession(int controllerAddress, std::shared_ptr<ITransport> transp
 
 std::string ECUSession::connectKWP1281()
 {
-	//TODO: check if kwp2000 is connected and properly disconnect if so
-	Clock::wait(5000);
+	if (kwp2000().isConnected()) {
+		Logger::info("KWP2000 is connected, disconnecting to access KWP1281 session");
+		kwp2000().disconnect();
+	}
+	else if (kwp2000().isConnected() && kwp2000().isDisconnectedDueToInactivity()) {
+		Logger::info("KWP2000 is connected but session has timed out");
+	}
+	
+	Logger::info("Connecting to KWP1281....");
 
 	_kwp1281->getTransport().setBaudRate(_kwp1281->getBaudRate());
 	return _kwp1281->connect(_controllerAddress);
@@ -33,9 +41,12 @@ void ECUSession::connectKWP2000()
 
 	if (
 		!_kwp1281->isConnected() ||
-		std::chrono::steady_clock::now() - _kwp1281->getLastActivity() > std::chrono::milliseconds(1000)
+		_kwp1281->isDisconnectedDueToInactivity()
 	)
 	{
+		if (_kwp1281->isConnected() && _kwp1281->isDisconnectedDueToInactivity()) {
+			Logger::info("KWP1281 is connected but session has timed out");
+		}
 		connectKWP1281();
 	}
 
@@ -44,6 +55,8 @@ void ECUSession::connectKWP2000()
 	Clock::wait(1000);
 
 	_kwp2000->getTransport().setBaudRate(_kwp2000->getBaudRate());
+
+	Logger::info("Connecting to KWP2000....");
 
 	_kwp2000->wakeUp(_controllerAddress);
 

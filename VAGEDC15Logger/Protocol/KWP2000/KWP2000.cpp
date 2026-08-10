@@ -40,7 +40,7 @@ KWP2000Message KWP2000::readMessage()
 		throw std::runtime_error{std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum)};
 	}
 
-	if (message.sid == 0x7F) {
+	if (message.sid == static_cast<uint8_t>(KWP2000Message::MessageSID::ERROR_SID)) {
 		const unsigned nrc = message.data.empty() ? 0 : message.data[1];
 		throw std::logic_error{ std::format("ECU negative response, NRC 0x{:02X}", nrc) };
 	}
@@ -75,7 +75,22 @@ void KWP2000::onWakeUp(uint16_t version)
 
 	readACK(Protocol::Utilities::matchParity(_controllerAddress, _parityEven));
 
-
+	_connected = true;
 	Logger::info("Connected to KWP2000 !");
 
+}
+
+void KWP2000::disconnect()
+{
+	if (isDisconnectedDueToInactivity()) {
+		_connected = false;
+		return;
+	}
+
+	KWP2000Message stop{};
+	stop.format = 0x80;
+	stop.sid = static_cast<uint8_t>(KWP2000Message::MessageSID::STOP_COMMUNICATION);
+	sendMessage(stop);
+	readMessage();      
+	_connected = false;
 }

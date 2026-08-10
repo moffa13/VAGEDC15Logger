@@ -14,9 +14,11 @@ public:
 	void wakeUp(int controllerAddress);
 	ITransport& getTransport();
 	virtual int getBaudRate() const = 0;
+	virtual void disconnect() = 0;
 	virtual std::chrono::milliseconds getTimeout() const = 0;
 	inline virtual bool isConnected() const final { return _connected; }
 	inline virtual std::chrono::steady_clock::time_point getLastActivity() final { return _lastActivity; }
+	bool isDisconnectedDueToInactivity();
 protected:
 	void writeByte(uint8_t byte);
 	uint8_t readByte();

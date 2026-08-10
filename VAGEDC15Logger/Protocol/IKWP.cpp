@@ -86,6 +86,11 @@ uint8_t IKWP::readByte()
 
 }
 
+bool IKWP::isDisconnectedDueToInactivity()
+{
+	return std::chrono::steady_clock::now() - getLastActivity() > std::chrono::milliseconds(getTimeout());
+}
+
 void IKWP::writeByte(uint8_t byte) {
 	_transport->write(&byte, 1);
 	uint8_t echoByte;

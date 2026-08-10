@@ -1,16 +1,17 @@
-#include "Logger.h"
-#include "Transport/FTDITransport.h"
-#include "Protocol/ECUSession.h"
+#include "Clock.h"
 #include "Diagnostics.h"
-#include "Utilities.h"
-#include "EDC15File.h"
-#include "Protocol/KWP2000/CustomKWP2000.h"
-#include "Protocol/KWP1281/KWP1281.h"
+#include "EDC15/EDC15File.h"
+#include "Logger.h"
 #include "MeasurementCatalog.h"
+#include "Protocol/ECUSession.h"
+#include "Protocol/KWP1281/KWP1281.h"
+#include "Protocol/KWP2000/CustomKWP2000.h"
+#include "Transport/FTDITransport.h"
+#include "Utilities.h"
 
 #include <vector>
 
-#define ECU_SPECIFIC_CONFIG_FILENAME "config.txt"
+#define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
 
 int main(int argc, char* argv[]);
 
@@ -30,7 +31,7 @@ int main(int argc, char* argv[])
                 return 0;
             }
 
-            std::vector<std::string> needInterface{ "log" };
+            std::vector<std::string> needInterface{ "log", "test"};
             std::shared_ptr<FTDITransport> ftdi;
 
             if (Utilities::contains(needInterface, cmd)) {
@@ -63,18 +64,18 @@ int main(int argc, char* argv[])
                     return 1;
                 }
 
-                
-               
 
                 MeasurementCatalog catalog{ "./message_numbers.txt" };
 
                 auto assoc = catalog.readAssocRamVToMsgNumberFromFile(std::format("./{}", ECU_SPECIFIC_CONFIG_FILENAME));
                 catalog.assocRamVToMsgNumber(assoc);
 
-                std::vector<std::string> logVariables(argv + 3, argv + argc);
+                std::vector<std::string> logVariablesStr(argv + 3, argv + argc);
 
-                for (const auto& var : logVariables) {
-                    catalog.getFromName(var); // Try to get address early to inform user it does not exist
+                std::vector<const Measurement*> measurements;
+                for (const auto& var : logVariablesStr) {
+                    const auto& measurement = catalog.getFromName(var); // Try to get address early to inform user it does not exist
+                    measurements.push_back(&measurement);
                 }
 
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
@@ -85,25 +86,27 @@ int main(int argc, char* argv[])
                 kwpTransition.connectKWP2000();
 
                 
+                std::vector<uint16_t> logVariables;
 
-                customKWP2000.prepareLogVariables(logVariables, catalog);
+                for (const auto measurement : measurements) {
+                    
+                    logVariables.push_back(measurement->ramVariable);
+                }
+
+                customKWP2000.prepareLogVariables(logVariables);
 
                 Logger::print("---------- Measuring values ----------");
                 Logger::breakLine(2);
 
                 try {
                     while (true) {
-                        auto response = customKWP2000.customLogRead();
-                        std::string resp{};
-                        for (const auto& ramValue : response) {
-                            resp += std::format("{} ", ramValue);
-                        }
-                        Logger::overlay(resp);
+                        const auto response = catalog.rawToPhysicalValues(customKWP2000.customLogRead(), measurements);
+                        Logger::overlay(response);
                     }
                 }
-                catch (const std::exception& e) {
+                catch (const std::exception&) {
                     Logger::breakLine(1);
-                    throw e;
+                    throw;
                 }
                 
 
@@ -112,7 +115,7 @@ int main(int argc, char* argv[])
             }
             else if (cmd == "write-ecu-config") {
 
-                // Usage VAGEDC15Logger.exe get-ecu-config <binary_file>
+                // Usage VAGEDC15Logger.exe write-ecu-config <binary_file>
 
                 if (argc != 3) {
                     printUsage();
@@ -130,7 +133,27 @@ int main(int argc, char* argv[])
 
                 return 0;
             }
-            else {
+            else if(cmd == "test") {
+                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
+                CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
+
+                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
+                kwpTransition.connectKWP2000();
+
+                KWP2000Message m;
+                m.format = 0x80;
+                m.sid = 0x28;
+                m.data = { 0x01, 0xC0, 0xC2 };
+
+                Clock::wait(4500);
+
+
+                kwpTransition.kwp2000().sendMessage(m);
+
+                auto resp = kwpTransition.kwp2000().readMessage();
+                Logger::info(resp.toString());
+
+
                 printUsage();
                 return 1;
             }
@@ -158,6 +181,7 @@ void printUsage() {
     Logger::print("  write-ecu-config <binary-file>  write ecu-specific config");
     Logger::breakLine(1);
     Logger::print("Examples:");
+    Logger::print("  VAGEDC15Logger.exe list");
     Logger::print("  VAGEDC15Logger.exe log A6000001 dzmnmit anmWTF");
-    Logger::print("  VAGEDC15Logger.exe diag A6000001 256");
+    Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
 }

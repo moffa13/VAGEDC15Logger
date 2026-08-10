@@ -3,14 +3,8 @@
 #include "../../Logger.h"
 #include "../../MeasurementCatalog.h"
 
-void CustomKWP2000::prepareLogVariables(std::vector<std::string> const& vec, const MeasurementCatalog& catalog)
+void CustomKWP2000::prepareLogVariables(const std::vector<uint16_t>& addresses)
 {
-
-	std::vector<uint16_t> addresses;
-
-	for (const auto& logVariable : vec) {
-		addresses.push_back(catalog.getFromName(logVariable).ramVariable);
-	}
 
 	customLogRamSetVars(addresses);
 

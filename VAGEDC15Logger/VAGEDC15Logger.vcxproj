@@ -134,6 +134,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(ProjectDir)Third-Party\include\</AdditionalIncludeDirectories>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -150,7 +151,7 @@
     <ClCompile Include="MeasurementCatalog.cpp" />
     <ClCompile Include="Protocol\KWP2000\CustomKWP2000.cpp" />
     <ClCompile Include="Diagnostics.cpp" />
-    <ClCompile Include="EDC15File.cpp" />
+    <ClCompile Include="EDC15\EDC15File.cpp" />
     <ClCompile Include="Protocol\KWP2000\KWP2000Message.cpp" />
     <ClCompile Include="Logger.cpp" />
     <ClCompile Include="Protocol\ECUSession.cpp" />
@@ -169,7 +170,7 @@
     <ClInclude Include="MeasurementCatalog.h" />
     <ClInclude Include="Protocol\KWP2000\CustomKWP2000.h" />
     <ClInclude Include="Diagnostics.h" />
-    <ClInclude Include="EDC15File.h" />
+    <ClInclude Include="EDC15\EDC15File.h" />
     <ClInclude Include="Protocol\KWP2000\KWP2000Message.h" />
     <ClInclude Include="Logger.h" />
     <ClInclude Include="Protocol\ECUSession.h" />

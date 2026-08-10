@@ -54,7 +54,7 @@
     <ClCompile Include="Diagnostics.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
-    <ClCompile Include="EDC15File.cpp">
+    <ClCompile Include="EDC15\EDC15File.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
     <ClCompile Include="Protocol\KWP2000\CustomKWP2000.cpp">
@@ -110,7 +110,7 @@
     <ClInclude Include="Utilities.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
-    <ClInclude Include="EDC15File.h">
+    <ClInclude Include="EDC15\EDC15File.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
     <ClInclude Include="Protocol\KWP2000\CustomKWP2000.h">

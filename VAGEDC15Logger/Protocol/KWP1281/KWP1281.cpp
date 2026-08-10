@@ -31,6 +31,10 @@ std::string KWP1281::connect(int controllerAddress)
 
 void KWP1281::disconnect()
 {
+	if (isDisconnectedDueToInactivity()) {
+		_connected = false;
+		return;
+	}
 	KWP1281Block endBlock;
 	endBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitle::END_OF_COMMUNICATION);
 	sendBlock(endBlock);

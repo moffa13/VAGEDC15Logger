@@ -11,7 +11,7 @@ class KWP1281 : public IKWP
 public:
 	KWP1281(std::shared_ptr<ITransport> transport);
 	std::string connect(int controllerAddress);
-	void disconnect();
+	virtual void disconnect() override;
 	std::string requestECUID();
 	static std::string parseInitBlocks(const std::vector<KWP1281Block>& blocks);
 	void sendACKBlockKeepAlive();
