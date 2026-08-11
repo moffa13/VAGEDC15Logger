@@ -1,13 +1,8 @@
 #include "KWP1281.h"
-#include "../../Protocol/Utilities.h"
 #include "../../Clock.h"
-#include "../../Logger.h"
+#include "../../Logging/Logger.h"
 #include "KWP1281Block.h"
 #include "KWP1281ACKBlock.h"
-
-#include <iostream>
-#include <cassert>
-#include <bitset>
 #include <format>
 
 KWP1281::KWP1281(std::shared_ptr<ITransport> transport)

@@ -6,24 +6,39 @@
 #include <map>
 #include <string>
 #include <filesystem>
+#include <unordered_map>
 
 struct Conversion {
     double factor{ 1.0 };
     double offset{ 0.0 };
     int8_t decimals = 2;
-    std::string unit;
+    std::string unit = "(raw)";
 };
 
 struct Measurement {
-    uint16_t ramVariable = 0x0000;        // 0xF94A 
-    uint16_t number = 0x0000;            // 0x000C
-    std::string boschName;              // "dzmNmit"
-    std::vector<std::string> conversions;             // "xcdCARBN"
-    std::string description;            // "Drehzahl"
-    std::vector<std::string> aliases;   // {"RPM", "regime", "n"}
+    uint16_t ramVariable = 0x0000;          // 0xF94A 
+    uint16_t number = 0x0000;               // 0x000C
+    std::string boschName;                  // "dzmNmit"
+    std::vector<std::string> conversions;   // "xcdCARBN"
+    std::string description;                // "Drehzahl"
+    std::vector<std::string> aliases;       // {"RPM", "regime", "n"}
+    std::unordered_map<uint16_t, std::string> conversionTable;
+    bool useFactorOffset = true;
     Conversion conversionInfo;
-    double toPhysical(uint16_t raw) const {
-        return raw * conversionInfo.factor + conversionInfo.offset;
+    std::string toPhysical(uint16_t raw) const {
+        if (useFactorOffset)
+            return std::format("{:.{}f}", raw * conversionInfo.factor + conversionInfo.offset, conversionInfo.decimals);
+        else {
+            auto it = conversionTable.find(raw);
+            if (it == conversionTable.end()) {
+                return std::format("Bit: Unknown val ({})", raw);
+            }
+            else {
+                return it->second;
+            }
+            
+        }
+            
     }
 };
 
@@ -37,6 +52,7 @@ public:
     std::string rawToPhysicalValue(uint16_t value, const Measurement* measurement);
     std::string rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements);
     std::map<uint16_t, uint16_t> readAssocRamVToMsgNumberFromFile(const std::filesystem::path& path);
+    const std::vector<Measurement>& getCatalog() const;
     const Measurement& getFromName(std::string const& name) const;
 private:
     std::vector<Measurement> _items;

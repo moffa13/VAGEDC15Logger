@@ -1,7 +1,7 @@
 #include "Clock.h"
 #include "Diagnostics.h"
 #include "EDC15/EDC15File.h"
-#include "Logger.h"
+#include "Logging/Logger.h"
 #include "MeasurementCatalog.h"
 #include "Protocol/ECUSession.h"
 #include "Protocol/KWP1281/KWP1281.h"
@@ -12,6 +12,7 @@
 #include <vector>
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
+#define CATALOG_FILENAME "message_numbers.txt"
 
 int main(int argc, char* argv[]);
 
@@ -31,11 +32,10 @@ int main(int argc, char* argv[])
                 return 0;
             }
 
-            std::vector<std::string> needInterface{ "log", "test"};
+            std::vector<std::string> needInterface{ "log" };
             std::shared_ptr<FTDITransport> ftdi;
 
             if (Utilities::contains(needInterface, cmd)) {
-
 
                 if (argc >= 3) {
                     ftdi = std::make_shared<FTDITransport>(argv[2], 9600);
@@ -48,14 +48,12 @@ int main(int argc, char* argv[])
                     }
                 }
                 else {
-                    Logger::error("No interface specified");
+                    Logger::warning("No interface specified");
                     printUsage();
                     return 1;
                 }
 
-
             }
-
 
             if (cmd == "log") {
 
@@ -65,7 +63,7 @@ int main(int argc, char* argv[])
                 }
 
 
-                MeasurementCatalog catalog{ "./message_numbers.txt" };
+                MeasurementCatalog catalog{ CATALOG_FILENAME };
 
                 auto assoc = catalog.readAssocRamVToMsgNumberFromFile(std::format("./{}", ECU_SPECIFIC_CONFIG_FILENAME));
                 catalog.assocRamVToMsgNumber(assoc);
@@ -95,10 +93,12 @@ int main(int argc, char* argv[])
 
                 customKWP2000.prepareLogVariables(logVariables);
 
+                Logger::breakLine(2);
                 Logger::print("---------- Measuring values ----------");
                 Logger::breakLine(2);
 
                 try {
+                    Logger::print("{}", Utilities::toString(logVariablesStr));
                     while (true) {
                         const auto response = catalog.rawToPhysicalValues(customKWP2000.customLogRead(), measurements);
                         Logger::overlay(response);
@@ -133,30 +133,39 @@ int main(int argc, char* argv[])
 
                 return 0;
             }
-            else if(cmd == "test") {
-                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
-                CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
+            else if (cmd == "list-pid") {
+                MeasurementCatalog catalog{ CATALOG_FILENAME };
+                const auto& items = catalog.getCatalog();
+                if (argc == 2) {
+                    size_t maxNameSize{ 0 };
+                    for (const auto& item : items) {
+                        size_t n{ item.boschName.size() };
+                        if (n > maxNameSize)
+                            maxNameSize = n;
+                    }
+                    for (const auto& item : items) {
+                        Logger::print("{:<{}}  {}", item.boschName, maxNameSize, item.description);
+                    }
+                    return 0;
+                }
+                else if (argc == 3 && std::string{ argv[2] } == "alias-only") {
 
-                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
-                kwpTransition.connectKWP2000();
-
-                KWP2000Message m;
-                m.format = 0x80;
-                m.sid = 0x28;
-                m.data = { 0x01, 0xC0, 0xC2 };
-
-                Clock::wait(4500);
-
-
-                kwpTransition.kwp2000().sendMessage(m);
-
-                auto resp = kwpTransition.kwp2000().readMessage();
-                Logger::info(resp.toString());
-
-
+                    size_t maxNameSize{ 0 };
+                    for (const auto& item : items) {
+                        size_t n{ Utilities::toString(item.aliases).size() };
+                        if (n > maxNameSize)
+                            maxNameSize = n;
+                    }
+                    for (const auto& item : items) {
+                        if(item.aliases.size() > 0)
+                            Logger::print("{:<{}}  {}", Utilities::toString(item.aliases), maxNameSize, item.description);
+                    }
+                    return 0;
+                }
                 printUsage();
-                return 1;
+                return 1;                
             }
+ 
         }
         else {
             printUsage();
@@ -177,6 +186,7 @@ void printUsage() {
     Logger::breakLine(1);
     Logger::print("Commands:");
     Logger::print("  list                            List all connected FTDI interfaces");
+    Logger::print("  list-pid [alias-only]           List all usable pids with their descriptions");
     Logger::print("  log <serial> [variable...]      Log variables");
     Logger::print("  write-ecu-config <binary-file>  write ecu-specific config");
     Logger::breakLine(1);
@@ -185,3 +195,7 @@ void printUsage() {
     Logger::print("  VAGEDC15Logger.exe log A6000001 dzmnmit anmWTF");
     Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
 }
+
+// TODO add log-ram
+// Make the program able to auto inject the custom handler in bin
+// Make a function that iterates multiple times ram to be sure to find free spaces

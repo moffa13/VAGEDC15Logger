@@ -148,12 +148,13 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Clock.cpp" />
+    <ClCompile Include="Logging\CSVLogger.cpp" />
     <ClCompile Include="MeasurementCatalog.cpp" />
     <ClCompile Include="Protocol\KWP2000\CustomKWP2000.cpp" />
     <ClCompile Include="Diagnostics.cpp" />
     <ClCompile Include="EDC15\EDC15File.cpp" />
     <ClCompile Include="Protocol\KWP2000\KWP2000Message.cpp" />
-    <ClCompile Include="Logger.cpp" />
+    <ClCompile Include="Logging\Logger.cpp" />
     <ClCompile Include="Protocol\ECUSession.cpp" />
     <ClCompile Include="Protocol\IKWP.cpp" />
     <ClCompile Include="Protocol\KWP1281\KWP1281.cpp" />
@@ -167,12 +168,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Clock.h" />
+    <ClInclude Include="Logging\CSVLogger.h" />
     <ClInclude Include="MeasurementCatalog.h" />
     <ClInclude Include="Protocol\KWP2000\CustomKWP2000.h" />
     <ClInclude Include="Diagnostics.h" />
     <ClInclude Include="EDC15\EDC15File.h" />
     <ClInclude Include="Protocol\KWP2000\KWP2000Message.h" />
-    <ClInclude Include="Logger.h" />
+    <ClInclude Include="Logging\Logger.h" />
     <ClInclude Include="Protocol\ECUSession.h" />
     <ClInclude Include="Protocol\IKWP.h" />
     <ClInclude Include="Protocol\KWP1281\KWP1281.h" />

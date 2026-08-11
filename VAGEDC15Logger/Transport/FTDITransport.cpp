@@ -1,8 +1,6 @@
 #include "FTDITransport.h"
-#include "../Logger.h"
-
+#include "../Logging/Logger.h"
 #include <format>
-#include <WinBase.h>
 #include <string>
 #include <vector>
 #include <array>

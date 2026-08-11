@@ -18,4 +18,25 @@ namespace Utilities
         }
         return out;
     }
+
+    std::vector<std::string> split(std::string_view line, char sep)
+    {
+        std::vector<std::string> out;
+        size_t start = 0, pos;
+        while ((pos = line.find(sep, start)) != std::string_view::npos) {
+            out.emplace_back(line.substr(start, pos - start));
+            start = pos + 1;
+        }
+        out.emplace_back(line.substr(start));
+        return out;
+    }
+
+    std::string_view trim(std::string_view s)
+    {
+        constexpr std::string_view ws = " \t\r\n";
+        const size_t first = s.find_first_not_of(ws);
+        if (first == std::string_view::npos) return {};
+        const size_t last = s.find_last_not_of(ws);
+        return s.substr(first, last - first + 1);
+    }
 }

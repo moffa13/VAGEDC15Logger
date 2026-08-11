@@ -1,9 +1,7 @@
 #pragma once
-
-#include <vector>
 #include <string_view>
-#include <cctype>
 #include <string>
+#include <vector>
 
 namespace Utilities
 {
@@ -16,6 +14,32 @@ namespace Utilities
 		return std::find(vec.begin(), vec.end(), elem) != vec.end();
 	}
 
+	template<typename Container, typename T>
+	inline bool containsOneOf(const Container& vec, const Container& elems)
+	{
+		for (const auto& elem : elems) {
+			if (contains(vec, elem)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	template<typename Container>
+	inline std::string toString(Container c, std::string_view sep = ", ") {
+		std::string result;
+		for (const auto& item : c) {
+			result += std::format("{}{}", item, sep);
+		}
+		if(c.size() > 0)
+			result.resize(result.size() - sep.size());
+		return result;
+	}
+
 
 	std::string normalize(std::string_view s);
+	std::vector<std::string> split(std::string_view line, char sep);
+	std::string_view trim(std::string_view s);
+	
+	
 }

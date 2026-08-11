@@ -1,6 +1,5 @@
 0x0004 mrmCLV xcdCARBM Charge moteur calculee
 0x000D fgmFGAKT xcdCARBV Vitesse vehicule actuelle - valeur reelle
-0x0010 xcmM_List xcdCARBL Debit d'air massique actuel - valeur reelle en mg/s
 0x0011 anmPWG xcdCARBP Valeur analogique capteur de pedale
 0x0E00 edmRSTCD xcdUMR1 Code de redemarrage
 0x0E02 mrmN_LLBAS xcdUMRN Regime de ralenti de consigne
@@ -37,7 +36,6 @@
 0x0EC9 ehmSGSK1 xcdUMR256 Bougie de prechauffage 1 (rechauffage liquide refroidissement)
 0x0ECA ehmSGSK2 xcdUMR256 Bougie de prechauffage 2 (rechauffage liquide refroidissement)
 0x0ECB ehmSMIL xcdUMR256 Temoin MIL
-0x0ECF mrmM_EPUMP xcdUMRM Debit d'injection M_E avant cartographie pompe
 0x0ED0 ehmFARSi xcdUMRE Actionneur EGR inverse
 0x0ED1 ehmFLD_DKi xcdUMRE Actionneur suralimentation inverse
 0x0ED2 ehmD_FARS xcdUMRE Actionneur EGR
@@ -62,8 +60,6 @@
 0x0F2D armM_LBiT xcdUMRL Debit d'air massique actuel - valeur reelle
 0x0F30 armM_List xcdUMRL Debit d'air massique actuel - valeur reelle
 0x0F32 armM_Lsoll xcdUMRL Consigne pour regulation EGR
-0x0F40 ldmP_Llin xcdUMRD Pression de suralimentation / collecteur - valeur reelle
-0x0F42 ldmP_Lsoll xcdUMRD Consigne pour turbo / papillon
 0x0F45 ldoRG_BER xcdUMR1 Statut regulation de suralimentation
 0x0F46 ldoRG_BER xcdUMR256 Statut regulation de suralimentation
 0x0F4A ldmGLTV xcdUMRE Calage du turbocompresseur
@@ -79,8 +75,6 @@
 0x0F5F zmoBPSdef6 xcdUMR1 Statut de defaut BIP cylindre 6
 0x0F60 anmPWG xcdUMRP Valeur analogique capteur de pedale
 0x0F61 anmLMM xcdUMRP Valeur analogique debitmetre d'air
-0x0F62 anmLDF xcdUMRD Valeur analogique pression suralimentation / collecteur
-0x0F63 anmADF xcdUMRD Pression atmospherique
 0x0F67 armM_List xcdUMRnL Valeur analogique debitmetre d'air
 0x0F68 anmADF xcdUMRnD Valeur analogique pression atmospherique
 0x0F6A anmKMD xcdUMRK Pression fluide frigorigene climatisation
@@ -90,33 +84,16 @@
 0x0F73 dimDIGpre2 xcdUMR256 Entrees numeriques anti-rebond - octet haut
 0x0F74 camSTATUS0 xcdUMR1 Statut du controleur CAN
 0x0F7F mrmSTATUS xcdUMR1 Statut de l'application
-0x0F80 mrmM_EAKT xcdUMRM Debit d'injection actuel
-0x0F81 mrmM_EAG4 xcdUMRM Debit d'intervention boite automatique AG4
-0x0F82 mrmM_ESTAR xcdUMRM Debit de demarrage
 0x0F83 mrmPWGfi xcdUMRP Position pedale filtree
-0x0F84 mrmM_EPWG xcdUMRM Debit souhaite - pedale
-0x0F85 mrmM_EFGR xcdUMRM Debit souhaite - regulateur de vitesse
-0x0F86 mrmM_EWUNF xcdUMRM Debit souhaite - conducteur
 0x0F87 mrmPWGPBM xcdUMRP Pedale recalculee pour boite automatique AG4
-0x0F88 mrmFGR_roh xcdUMRM Debit souhaite regulateur - non limite
-0x0F89 mrmM_EMSR xcdUMRM Debit souhaite regulation frein moteur MSR
-0x0F8A mrmM_EBEGR xcdUMRM Debit de limitation
-0x0F8B mrmM_EWUN xcdUMRM Debit souhaite - synchrone temps
-0x0F8C mrmM_EMOT xcdUMRM Debit de couple moteur
-0x0F8D mrmM_ELLR xcdUMRM Debit du regulateur de ralenti
-0x0F8E mrmM_EKORR xcdUMRM Debit de correction carburant
-0x0F8F mrmBM_ERAU xcdUMRM Debit limite de fumee
 0x0F94 gsmGS_Pha xcdUMR1 Indication de phase de prechauffage
 0x0F95 gsmGS_t_VG xcdUMRZ Temps de prechauffage selon IPO3
-0x0F96 mrmBM_EMOM xcdUMRM Debit de limitation de couple
 0x0F97 mrmADR_SOL xcdUMRN Regime de consigne de travail
 0x0F98 mrmADR_SAT xcdUMR1 Etat de la regulation de regime de travail ADR
 0x0F99 mrmADRPWG2 xcdUMRN Regime filtre issu de la pedale
 0x0F9A mrmF_STA1 xcdUMR1 Statut regulateur de vitesse 1
 0x0F9B mrmF_STA2 xcdUMR1 Statut regulateur de vitesse 2
 0x0F9D mrmKLI_LUE xcdUMRP Consigne de puissance ventilateur issue de la climatisation
-0x0FA0 xcmSCHALT1 xcdUMR1 Contacteurs 1 (0:clim, 3:capteur vitesse, 4:kickdown, 6:ralenti accelere)
-0x0FA1 xcmSCHALT2 xcdUMR1 Contacteurs 2 (0:frein, 3:contacteur frein, 6:embrayage)
 0x0FA2 xcmSCHALT3 xcdUMR1 Contacteurs 3 (0:frein, 1:contacteur frein, 2:embrayage, 3:kickdown, 4:clim, 5:capteur vitesse, 6:ralenti accelere)
 0x0FB0 mrmM_ELD2 xcdUMRMD Ecart de debit cylindre 1 / cylindre 2
 0x0FB1 mrmM_ELD3 xcdUMRMD Ecart de debit cylindre 1 / cylindre 3
@@ -160,7 +137,6 @@
 0x1F83 mroLRRI4 xcdUMRMD Debit absolu regulation de regularite cylindre 4
 0x1F84 mroLRRI5 xcdUMRMD Debit absolu regulation de regularite cylindre 5
 0x1F85 mroLRRI6 xcdUMRMD Debit absolu regulation de regularite cylindre 6
-0x1F88 mroM_EASR xcdUMRM Couple d'intervention antipatinage ASR
 0x1F90 mrmEGSSTAT xcdUMR1 Statut boite automatique EGS
 0x1F91 mrmEGSSTAT xcdUMR256 Statut boite automatique EGS
 0x1F92 mrmASRSTAT xcdUMR1 Statut antipatinage ASR
@@ -168,7 +144,6 @@
 0x1F94 mrmMSRSTAT xcdUMR1 Statut regulation frein moteur MSR
 0x1F95 mrmMSRSTAT xcdUMR256 Statut regulation frein moteur MSR
 0x1F96 ecoECO_STA xcdUMR1 Statut ECO
-0x2050 mrmLDFUAGL xcdUMRD Valeur d'ajustement surveillance depression collecteur
 0x2051 mrmLDFUaus xcdUMR1 Statut detection depression collecteur
 0x2052 mroLDFASTA xcdUMR1 Statut ajustement capteur suralimentation / pression atmospherique
 0x2108 mroMD_SOLL xcdUMRMO Couple moteur interne
@@ -179,12 +154,10 @@
 0x4000 mrmASG_roh xcdUMR1 Boite auto ASG - regime souhaite brut octet bas
 0x4001 mrmASG_roh xcdUMR256 Boite auto ASG - regime souhaite brut octet haut
 0x4002 mrmASG_tsy xcdUMRZ Boite auto ASG - temps de synchronisation
-0x4003 mrmM_EASG xcdUMRM Boite auto ASG - debit souhaite
 0x4004 mrmASGSTAT xcdUMR1 Boite auto ASG - bits de statut octet bas
 0x4005 mrmASGSTAT xcdUMR256 Boite auto ASG - bits de statut octet haut
 0x4010 simOEL_BEL xcdUMR1 Charge d'huile - octet bas
 0x4011 simOEL_BEL xcdUMR256 Charge d'huile - octet haut
-0xA10B mroM_EEGS xcdUMRM Debit demande par la boite automatique EGS
 0xA10F camSTATUS0 xcdUMR256 Masquage CAN
 0xA120 comVAR_FZG xcdUMR1 Message de variante vehicule UTF
 0xA202 edmMACHSUL xcdUMR1 Somme de controle maitre - mot bas

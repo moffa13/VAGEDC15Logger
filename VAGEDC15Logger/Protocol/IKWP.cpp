@@ -2,7 +2,7 @@
 #include "../Clock.h"
 #include "ftdi/ftd2xx.h"
 #include "../Protocol/Utilities.h"
-#include "../Logger.h"
+#include "../Logging/Logger.h"
 
 #include <iostream>
 

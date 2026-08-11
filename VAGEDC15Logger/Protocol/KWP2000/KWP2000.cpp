@@ -1,6 +1,6 @@
 #include "KWP2000.h"
 #include "../../Protocol/Utilities.h"
-#include "../../Logger.h"
+#include "../../Logging/Logger.h"
 #include "../../Clock.h"
 
 #include <iostream>

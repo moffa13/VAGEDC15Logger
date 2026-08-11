@@ -1,4 +1,4 @@
-#include "Logger.h"
+#include "Logging/Logger.h"
 #include "MeasurementCatalog.h"
 #include "Utilities.h"
 
@@ -50,7 +50,7 @@ void MeasurementCatalog::assocRamVToMsgNumber(std::map<uint16_t, uint16_t> const
 /// <returns>The physical value followed by its unit, e.g. "1250 rpm".</returns>
 std::string MeasurementCatalog::rawToPhysicalValue(uint16_t value, const Measurement* measurement)
 {
-	return std::format("{:.{}f} {}", measurement->toPhysical(value), measurement->conversionInfo.decimals, measurement->conversionInfo.unit);
+	return std::format("{} {}", measurement->toPhysical(value), measurement->conversionInfo.unit);
 }
 
 /// <summary>
@@ -130,6 +130,11 @@ std::map<uint16_t, uint16_t> MeasurementCatalog::readAssocRamVToMsgNumberFromFil
 	return assoc;
 }
 
+const std::vector<Measurement>& MeasurementCatalog::getCatalog() const
+{
+	return _items;
+}
+
 /// <summary>
 /// Looks up a measurement by its Bosch symbol name or by one of its aliases.
 /// The lookup is insensitive to whatever Utilities::normalize folds away.
@@ -166,39 +171,31 @@ void MeasurementCatalog::loadCatalog(const std::filesystem::path& path)
 		throw std::runtime_error{ std::format("The message definition file does not exist at {} location or is not a file", weakly_canonical(path).string()) };
 	}
 
-	std::fstream catalogFile{ path, std::ios::in };
+	std::fstream catalogFile{ path, std::ios::in};
 
 	std::string line;
+	size_t lineN{ 1 };
 	while (std::getline(catalogFile, line)) {
 
+		// Empty lines and commented lines
+		const auto trimmed = Utilities::trim(line);
+		if (trimmed.empty() || trimmed.front() == '#') { lineN++; continue; }
+
+
 		size_t idx;
+		auto splitLine = Utilities::split(line, ';');
 
-		Measurement measurement;
-
-		// The ram variable is not meant to be filled by this catalog, 
-		// see MeasurementCatalog::assocRamVToMsgNumber(std::map<uint16_t, uint16_t> const& association)
-		measurement.ramVariable = 0; 
-
-
-		uint16_t messageNumber{ 0 };
-
-		// read the hex part
-		auto [ptr, err] = std::from_chars(line.data() + 2, line.data() + 6, messageNumber, 16);
-		if (err != std::errc{} || ptr != line.data() + 6) {
-			throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
+		if (splitLine.size() < 4) {
+			throw std::runtime_error{ std::format("Catalog file badly formatted at line {}, at least 4 elements needed.", lineN)};
 		}
 
-		measurement.number = messageNumber;
 
-		size_t index{ 7 };
+		const auto normalizedName = Utilities::normalize(Utilities::trim(splitLine[1]));
 
-		measurement.boschName = line.substr(index, line.find_first_of(' ', index) - index);
-		const auto normalizedName = Utilities::normalize(measurement.boschName);
-
-		index += measurement.boschName.size() + 1;
-
-		std::string conversion{ line.substr(index, line.find_first_of(' ', index) - index) };
-		measurement.conversions.push_back(conversion);
+		Measurement measurement;
+		// The ram variable is not meant to be filled by this catalog, 
+		// see MeasurementCatalog::assocRamVToMsgNumber(std::map<uint16_t, uint16_t> const& association)
+		measurement.ramVariable = 0;
 
 		// If the bosch name has already been seen
 		// This is necessary because 
@@ -207,22 +204,74 @@ void MeasurementCatalog::loadCatalog(const std::filesystem::path& path)
 		auto checkName = _byName.find(normalizedName);
 		if (checkName != _byName.end()) {
 			idx = checkName->second;
-			auto& existingMeasurement = _items[idx];
-			existingMeasurement.conversions.push_back(measurement.conversions[0]);
-			continue;
+			// Check that if a bosch name already exists, the real bosch name is the same
+			// That avoids using a bosch name as an alias to a wrong line
+			auto fetchedNormalized = Utilities::normalize(_items[idx].boschName);
+			if (normalizedName != fetchedNormalized) {
+				throw std::runtime_error{ std::format("An bosch name ({}) was previously declared as an alias of another bosch name ({})", normalizedName, fetchedNormalized) };
+			}
+		}
+		else {
+			idx = _items.size();
+			_byName[normalizedName] = idx;
+
+			measurement.boschName = Utilities::trim(splitLine[1]);
+
+			uint16_t messageNumber{ 0 };
+
+			const auto msgN = Utilities::trim(splitLine[0]);
+
+			// read the hex part
+			auto [ptr, err] = std::from_chars(msgN.data() + 2, msgN.data() + msgN.size(), messageNumber, 16);
+			if (err != std::errc{} || ptr != msgN.data() + msgN.size()) {
+				throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
+			}
+
+			measurement.number = messageNumber;
+			measurement.description = Utilities::trim(splitLine[3]);
+
+			_items.push_back(std::move(measurement));
 		}
 
-		index += conversion.size() + 1;
+		Measurement& measurementRef = _items[idx];
 
-		measurement.description = line.substr(index, line.size() - index);
+		std::string conversion{ Utilities::trim(splitLine[2]) };
 
-		setConversionInfos(measurement);
+		measurementRef.conversions.push_back(conversion);
 
-		 idx = _items.size();
-		_byName[normalizedName] = idx;
+		setConversionInfos(measurementRef);
 
-		_items.push_back(std::move(measurement));
+		
+		// Handling aliases
+		// They are added in the map
+		// So for example _byName[rpm] works
+		if (splitLine.size() > 4) {
 
+			// Multiple aliases possible
+			const auto aliases = Utilities::split(splitLine[4], '|');
+			for (const auto& alias : aliases) {
+
+				// Normalize the alias
+				const auto normalizedAlias = Utilities::normalize(Utilities::trim(alias));
+
+				// If the Measurement does not exist from a previous line e.g
+				// ... dzmNmit; xcdCARBN ... ; alias1 | alias2
+				// ... dzmNmit; xcdUMRN ... ; alias2
+				if (!Utilities::contains(measurementRef.aliases, normalizedAlias)) {
+					measurementRef.aliases.push_back(normalizedAlias);
+
+					// Do not allow the alias to overwrite another measurement 
+					// Means same alias for 2 names
+					auto [it, inserted] = _byName.try_emplace(normalizedAlias, idx);
+					if (!inserted) {
+						throw std::invalid_argument{ std::format(
+							"Alias '{}' of '{}' collides with '{}' (line {})",
+							normalizedAlias, measurementRef.boschName, _items[it->second].boschName, lineN) };
+					}
+				}
+			}
+		}
+		lineN++;
 	}
 
 }
@@ -237,6 +286,27 @@ void MeasurementCatalog::loadCatalog(const std::filesystem::path& path)
 void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 {
 
+	// Special case of bit value e.g (0:brake, 3:brake switch, 6:clutch)
+
+	if (measurement.boschName == "xcmSCHALT1") {
+		measurement.useFactorOffset = false;
+		measurement.conversionTable[0] = "Bit: A/C";
+		measurement.conversionTable[3] = "Bit: Road speed sensor";
+		measurement.conversionTable[4] = "Bit: Kickdown";
+		measurement.conversionTable[6] = "Bit: Raised Idle";
+		measurement.conversionInfo.unit = "";
+	}
+
+	else if (measurement.boschName == "xcmSCHALT2") {
+		measurement.useFactorOffset = false;
+		measurement.conversionTable[0] = "Bit: Brake";
+		measurement.conversionTable[3] = "Bit: Brake Switch";
+		measurement.conversionTable[6] = "Bit: Clutch";
+		measurement.conversionInfo.unit = "";
+	}
+
+
+
 	if (Utilities::contains(measurement.conversions, "xcdCARBN")) { // RPM
 		measurement.conversionInfo.factor = 1.0;
 		measurement.conversionInfo.offset = 0.0;
@@ -248,15 +318,43 @@ void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 		measurement.conversionInfo.offset = -273.15;
 		measurement.conversionInfo.unit = "°C";
 	}
-	else if (Utilities::contains(measurement.conversions, "xcdCARBD")) { // Intake manifold pressure
+	else if (Utilities::contains(measurement.conversions, "xcdCARBD") || Utilities::contains(measurement.conversions, "xcdUMRD")) { // Intake manifold pressure
 		measurement.conversionInfo.factor = 1;
 		measurement.conversionInfo.offset = 0;
 		measurement.conversionInfo.unit = "mbar";
 	}
 	else if (Utilities::contains(measurement.conversions, "xcdUMRUA")) { // Voltage
-		measurement.conversionInfo.factor = 0.020315;
+		if (Utilities::contains(std::vector<std::string>{ "anmPW2", "anmLM2", "anmLD2" }, measurement.boschName)) {
+			measurement.conversionInfo.factor = 0.00507875;
+		}
+		else if (measurement.boschName == "anmU_REF") {
+			measurement.conversionInfo.factor = 0.0101575;
+		}
+		else {
+			measurement.conversionInfo.factor = 0.020315;
+		}
+		
 		measurement.conversionInfo.offset = 0;
 		measurement.conversionInfo.unit = "V";
 	}
+	else if (Utilities::contains(measurement.conversions, "xcdCARBP")) { // Pedal position
+		measurement.conversionInfo.factor = 0.01;
+		measurement.conversionInfo.offset = 0;
+		measurement.conversionInfo.unit = "%";
+	}
+	else if (Utilities::contains(measurement.conversions, "xcdUMRM")) { // Injection value
+		measurement.conversionInfo.factor = 0.01;
+		measurement.conversionInfo.offset = 0;
+		measurement.conversionInfo.decimals = 2;
+		measurement.conversionInfo.unit = "mg/str";
+	}
+	else if (Utilities::contains(measurement.conversions, "xcdCARBL")) { // Air mass (unsure it works)
+		/*measurement.conversionInfo.factor = 1;
+		measurement.conversionInfo.offset = 0;
+		measurement.conversionInfo.decimals = 2;
+		measurement.conversionInfo.unit = "mg/s";*/
+	}
+
+	// FIX THE UMR1 UMR256 PROBLEM!!
 
 }

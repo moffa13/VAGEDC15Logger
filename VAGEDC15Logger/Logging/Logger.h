@@ -9,6 +9,9 @@ class Logger
 {
 public:
 
+	template<typename ...Args>
+	static void print(std::format_string<Args...> format, Args&&... args);
+
 	enum class Level { Trace, Debug, Info, Warning, Error };
 
 	static inline Level level = Level::Debug;
@@ -66,6 +69,12 @@ private:
 	}
 
 };
+
+template<typename ...Args>
+inline void Logger::print(std::format_string<Args...> format, Args&&... args) {
+	std::cout << std::format(format, std::forward<Args>(args)...) << '\n';
+}
+
 
 template<typename ...Args>
 inline void Logger::logLevel(Level l, std::format_string<Args...> format, Args&&... args)

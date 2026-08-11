@@ -1,6 +1,6 @@
 #include "Diagnostics.h"
 #include "Protocol/ECUSession.h"
-#include "Logger.h"
+#include "Logging/Logger.h"
 
 #include <chrono>
 
