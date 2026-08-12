@@ -1,8 +1,18 @@
 #include "KWP2000.h"
 #include "Protocol/Utilities.h"
+#include "Protocol/ProtocolException.h"
 #include "Logging/Logger.h"
 #include "Clock.h"
 #include <format>
+
+KWP2000::~KWP2000()
+{
+	try {
+		disconnect();
+	}
+	catch (...) {}
+
+}
 
 KWP2000Message KWP2000::readMessage()
 {
@@ -35,12 +45,12 @@ KWP2000Message KWP2000::readMessage()
 	
 
 	if (checksum != expectedChecksum){
-		throw std::runtime_error{std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum)};
+		throw ProtocolException{std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum)};
 	}
 
 	if (message.sid == static_cast<uint8_t>(KWP2000Message::MessageSID::ERROR_SID)) {
 		const unsigned nrc = message.data.empty() ? 0 : message.data[1];
-		throw std::logic_error{ std::format("ECU negative response, NRC 0x{:02X}", nrc) };
+		throw ProtocolException{ std::format("ECU negative response, NRC 0x{:02X}", nrc) };
 	}
 
 	return message;
@@ -80,7 +90,7 @@ void KWP2000::onWakeUp(uint16_t version)
 
 void KWP2000::disconnect()
 {
-	if (isDisconnectedDueToInactivity()) {
+	if (isDisconnectedDueToInactivity() || !_connected) {
 		_connected = false;
 		return;
 	}

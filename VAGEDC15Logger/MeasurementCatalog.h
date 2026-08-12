@@ -48,10 +48,11 @@ class MeasurementCatalog
 
 public:
     MeasurementCatalog(const std::filesystem::path& path);
-    void assocRamVToMsgNumber(std::map<uint16_t, uint16_t> const& association);
+    void associateECUSpecificBranching(std::map<uint16_t, uint16_t> const& association);
     std::string rawToPhysicalValue(uint16_t value, const Measurement* measurement);
     std::string rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements);
-    std::map<uint16_t, uint16_t> readAssocRamVToMsgNumberFromFile(const std::filesystem::path& path);
+    std::vector<std::string> rawToPhysicalValuesNoUnit(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements);
+    std::map<uint16_t, uint16_t> fileReadMsgToRamAssociation(const std::filesystem::path& path);
     const std::vector<Measurement>& getCatalog() const;
     const Measurement& getFromName(std::string const& name) const;
 private:

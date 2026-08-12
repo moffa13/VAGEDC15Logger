@@ -25,7 +25,7 @@ MeasurementCatalog::MeasurementCatalog(const std::filesystem::path& path)
 /// and are reported through the logger.
 /// </summary>
 /// <param name="association">The map that associates message->ramAddr</param>
-void MeasurementCatalog::assocRamVToMsgNumber(std::map<uint16_t, uint16_t> const& association)
+void MeasurementCatalog::associateECUSpecificBranching(std::map<uint16_t, uint16_t> const& association)
 {
 
 	for (auto& item : _items) {
@@ -81,6 +81,24 @@ std::string MeasurementCatalog::rawToPhysicalValues(const std::vector<uint16_t>&
 	return res;
 }
 
+std::vector<std::string> MeasurementCatalog::rawToPhysicalValuesNoUnit(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements)
+{
+
+	if (values.size() != measurements.size()) {
+		throw std::runtime_error{ "Number of received values is not the same as requested measurements" };
+	}
+
+	std::vector<std::string> res;
+
+	size_t i{ 0 };
+	for (const auto measurement : measurements) {
+		res.push_back(measurement->toPhysical(values[i]));
+		i++;
+	}
+
+	return res;
+}
+
 /// <summary>
 /// Reads the ECU-specific message-to-RAM mapping from disk. The file is line based and
 /// each line is expected to hold two 4-digit hex fields separated by one character,
@@ -92,7 +110,7 @@ std::string MeasurementCatalog::rawToPhysicalValues(const std::vector<uint16_t>&
 /// <exception cref="std::runtime_error">The path does not designate an existing regular file.</exception>
 /// <exception cref="std::invalid_argument">A line does not hold two well-formed hex fields
 /// at the expected offsets.</exception>
-std::map<uint16_t, uint16_t> MeasurementCatalog::readAssocRamVToMsgNumberFromFile(const std::filesystem::path& path)
+std::map<uint16_t, uint16_t> MeasurementCatalog::fileReadMsgToRamAssociation(const std::filesystem::path& path)
 {
 
 	if (!std::filesystem::is_regular_file(path)) {
@@ -339,6 +357,12 @@ void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 	else if (Utilities::contains(measurement.conversions, "xcdCARBP")) { // Pedal position
 		measurement.conversionInfo.factor = 0.01;
 		measurement.conversionInfo.offset = 0;
+		measurement.conversionInfo.unit = "%";
+	}
+	else if (Utilities::contains(measurement.conversions, "xcdUMRE")) { // N75
+		measurement.conversionInfo.factor = -0.01;
+		measurement.conversionInfo.offset = 100;
+		measurement.conversionInfo.decimals = 2;
 		measurement.conversionInfo.unit = "%";
 	}
 	else if (Utilities::contains(measurement.conversions, "xcdUMRM")) { // Injection value

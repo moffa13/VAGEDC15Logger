@@ -2,10 +2,14 @@
 #include <string_view>
 #include <string>
 #include <vector>
+#include <format>
 
 namespace Utilities
 {
 
+	std::string normalize(std::string_view s);
+	std::vector<std::string> split(std::string_view line, char sep);
+	std::string_view trim(std::string_view s);
 
 	template<typename Container, typename T>
 	inline bool contains(const Container& vec, const T& elem)
@@ -37,9 +41,7 @@ namespace Utilities
 	}
 
 
-	std::string normalize(std::string_view s);
-	std::vector<std::string> split(std::string_view line, char sep);
-	std::string_view trim(std::string_view s);
+
 	
 	
 }

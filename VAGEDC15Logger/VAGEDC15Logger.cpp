@@ -1,13 +1,20 @@
-#include "Clock.h"
 #include "EDC15/EDC15File.h"
 #include "Logging/Logger.h"
+#include "Protocol/ProtocolException.h"
+#include "Transport/TransportException.h"
 #include "MeasurementCatalog.h"
 #include "Protocol/ECUSession.h"
 #include "Protocol/KWP1281/KWP1281.h"
 #include "Protocol/KWP2000/CustomKWP2000.h"
 #include "Transport/FTDITransport.h"
 #include "Utilities.h"
+#include "Logging/CSVLogger.h"
+
+#include <signal.h>
 #include <vector>
+#include <filesystem>
+#include <memory>
+#include <unordered_set>
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
 #define CATALOG_FILENAME "message_numbers.txt"
@@ -16,10 +23,23 @@ int main(int argc, char* argv[]);
 
 void printUsage();
 
+std::atomic_bool shouldClose = false;
+
+extern "C" {
+    void sigINTHandler(int sig) {
+        if (sig == SIGINT) {
+            shouldClose = true;
+        }
+    }
+}
+
 int main(int argc, char* argv[])
 {
 
+    signal(SIGINT, sigINTHandler);
+
     Logger::print("----------- Welcome to VAGEDC15Logger -----------");
+    Logger::print("        Created By Moffa13@moffa13.com           ");
     Logger::breakLine(1);
 
     try {
@@ -59,20 +79,52 @@ int main(int argc, char* argv[])
                     Logger::error("You need to provide at least one variable to log!");
                     return 1;
                 }
+                
+                std::string fileArg{ argv[3] };
+                std::string filename{};
+                size_t variablesStart = 3;
+                
+                if (fileArg == "--file") {
+                    if (argc <= 5) {
+                        Logger::error("--file requires a filename and at least one variable");
+                        return 1;
+                    }
+                    filename = argv[4];
+                    variablesStart = 5;
+                }
+                else {
+                    Logger::warning("No file specified, the log won't be written!");
+                    Logger::breakLine(2);
+                }
 
+
+
+                CSVLogger csvLogger{ filename };
 
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
 
-                auto assoc = catalog.readAssocRamVToMsgNumberFromFile(std::format("./{}", ECU_SPECIFIC_CONFIG_FILENAME));
-                catalog.assocRamVToMsgNumber(assoc);
+                auto assoc = catalog.fileReadMsgToRamAssociation(std::format("./{}", ECU_SPECIFIC_CONFIG_FILENAME));
+                catalog.associateECUSpecificBranching(assoc);
 
-                std::vector<std::string> logVariablesStr(argv + 3, argv + argc);
+                // The variables named by the user
+                std::vector<std::string> logVariablesStr(argv + variablesStart, argv + argc);
+                
 
                 std::vector<const Measurement*> measurements;
+                std::vector<std::string> uniqueNames;
+                std::unordered_set<const Measurement*> seen;
+
                 for (const auto& var : logVariablesStr) {
-                    const auto& measurement = catalog.getFromName(var); // Try to get address early to inform user it does not exist
+                    const auto& measurement = catalog.getFromName(var);
+                    if (!seen.insert(&measurement).second) {
+                        Logger::warning("Variable '{}' already requested, ignoring duplicate", var);
+                        continue;
+                    }
                     measurements.push_back(&measurement);
+                    uniqueNames.push_back(var);
                 }
+
+                logVariablesStr = std::move(uniqueNames);
 
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
                 auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
@@ -81,7 +133,7 @@ int main(int argc, char* argv[])
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
                 kwpTransition.connectKWP2000();
 
-                
+
                 std::vector<uint16_t> logVariables;
 
                 for (const auto measurement : measurements) {
@@ -95,18 +147,37 @@ int main(int argc, char* argv[])
                 Logger::print("---------- Measuring values ----------");
                 Logger::breakLine(2);
 
-                try {
-                    Logger::print("{}", Utilities::toString(logVariablesStr));
-                    while (true) {
-                        const auto response = catalog.rawToPhysicalValues(customKWP2000.customLogRead(), measurements);
-                        Logger::overlay(response);
+                csvLogger.writeNames(logVariablesStr);
+                csvLogger.writeUnits(measurements);
+
+                Logger::print("{}", Utilities::toString(logVariablesStr));
+                while (!shouldClose) {
+
+                    try {
+
+                        const auto rawReponse = customKWP2000.customLogRead();
+                        const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, measurements);
+                        const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, measurements);
+                        csvLogger.writeElements(responseConvertedNoUnit);
+                        Logger::overlay(responseHumanreadable);
+
+                    }
+                    catch (const ProtocolException& e) {
+                        Logger::breakLine(2);
+                        csvLogger.warnConnectionLost();
+                        Logger::error("A protocol error happened: {}", e.what());
+                        Logger::info("Trying to reconnect...");
+                        kwpTransition.connectKWP2000();
+                        customKWP2000.prepareLogVariables(logVariables);
+                        Logger::print("{}", Utilities::toString(logVariablesStr));
+                    }
+                    catch (const std::exception&) {
+                        Logger::breakLine(2);
+                        throw;
                     }
                 }
-                catch (const std::exception&) {
-                    Logger::breakLine(1);
-                    throw;
-                }
-                
+                Logger::breakLine(2);
+                Logger::info("User pressed CTRL+C, Exiting...");
 
                 return 0;
 
@@ -170,6 +241,17 @@ int main(int argc, char* argv[])
             return 1;
         }
     }
+    catch (const ProtocolException& e) {
+        Logger::error("A protocol error happened before logging: {}", e.what());
+        return 2;
+    }
+    catch (const TransportException& e) {
+        Logger::breakLine(2);
+        Logger::error("A transport error happened: {}", e.what());
+        Logger::error("It means there is a problem related to your communicating device (ftdi cable)");
+        Logger::error("Check it's plugged in right and try again");
+        return 2;
+    }
     catch (const std::exception& e) {
         Logger::error("unhandled exception: {}", e.what());
         return 2;
@@ -183,14 +265,16 @@ void printUsage() {
     Logger::print("Usage: VAGEDC15Logger.exe <command> [options]");
     Logger::breakLine(1);
     Logger::print("Commands:");
-    Logger::print("  list                            List all connected FTDI interfaces");
-    Logger::print("  list-pid [alias-only]           List all usable pids with their descriptions");
-    Logger::print("  log <serial> [variable...]      Log variables");
-    Logger::print("  write-ecu-config <binary-file>  write ecu-specific config");
+    Logger::print("  list                                            List all connected FTDI interfaces");
+    Logger::print("  list-pid [alias-only]                           List all usable pids with their descriptions");
+    Logger::print("  log <serial> [--file <file>] [variable...]      Log variables");
+    Logger::print("  write-ecu-config <binary-file>                  Write ecu-specific config");
     Logger::breakLine(1);
     Logger::print("Examples:");
     Logger::print("  VAGEDC15Logger.exe list");
     Logger::print("  VAGEDC15Logger.exe log A6000001 dzmnmit anmWTF");
+    Logger::print("  VAGEDC15Logger.exe log A6000001 rpm coolant-temp");
+    Logger::print("  VAGEDC15Logger.exe log A6000001 --file test.csv dzmnmit anmWTF");
     Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
 }
 

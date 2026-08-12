@@ -9,7 +9,11 @@
 class KWP1281 : public IKWP
 {
 public:
+//dezd
+	//zdzd
+		//zd
 	KWP1281(std::shared_ptr<ITransport> transport);
+	virtual ~KWP1281();
 	std::string connect(int controllerAddress);
 	virtual void disconnect() override;
 	std::string requestECUID();

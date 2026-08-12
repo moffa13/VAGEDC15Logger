@@ -9,6 +9,7 @@ public:
 	KWP2000(std::shared_ptr<ITransport> transport)
 		: IKWP(std::move(transport))
 	{}
+	virtual ~KWP2000();
 	inline virtual int getBaudRate() const override { return 10400; }
 	// KWP2000 on edc15 stops answering between 4500 and 5000 ms
 	inline virtual std::chrono::milliseconds getTimeout() const override { return std::chrono::milliseconds(4000); }
@@ -17,7 +18,7 @@ public:
 	virtual void disconnect() override;
 private:
 	virtual void onWakeUp(uint16_t version) override;
-	int P3{ 35 };
+	int P3{ 45 };
 	int P4{ 7 };
 };
 

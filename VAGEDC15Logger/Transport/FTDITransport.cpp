@@ -1,5 +1,6 @@
 #include "FTDITransport.h"
 #include "Logging/Logger.h"
+#include "Transport/TransportException.h"
 #include <format>
 #include <string>
 #include <vector>
@@ -33,7 +34,7 @@ void FTDITransport::check(FT_STATUS status, std::string_view operation)
 {
 	if (status != FT_OK)
 	{
-		throw std::runtime_error(
+		throw TransportException(
 			std::format("{} failed (status={})", operation, status)
 		);
 	}
@@ -42,7 +43,7 @@ void FTDITransport::check(FT_STATUS status, std::string_view operation)
 void FTDITransport::ensureOpen() const
 {
 	if (_handle == nullptr)
-		throw std::logic_error("Serial port is not open");
+		throw TransportException("Serial port is not open");
 }
 
 void FTDITransport::printDevices()
@@ -108,7 +109,7 @@ bool FTDITransport::open() {
 	setRts(false);
 	setDtr(true);
 
-	setTimeouts(10000, 10000);
+	setTimeouts(500, 500);
 
 	return true;
 }

@@ -20,9 +20,10 @@ public:
 	KWP2000& kwp2000();
 
 private:
+	int _controllerAddress;
 	std::unique_ptr<KWP1281> _kwp1281;
 	std::unique_ptr<KWP2000> _kwp2000;
-	int _controllerAddress;
+	
 
 };
 

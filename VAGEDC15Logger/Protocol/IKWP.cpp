@@ -1,14 +1,13 @@
 #include "IKWP.h"
+#include "IKWP.h"
 #include "Clock.h"
 #include "Protocol/Utilities.h"
 #include "Logging/Logger.h"
-
+#include "Protocol/ProtocolException.h"
 #include <iostream>
 
 IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transport)), _controllerAddress(-1), _connected(false)
-{
-
-}
+{}
 
 void IKWP::wakeUp(int controllerAddress)
 {
@@ -23,10 +22,10 @@ void IKWP::wakeUp(int controllerAddress)
 	uint8_t respByte{};
 	auto read = _transport->read(&respByte, 1);
 	if (read == 0) {
-		throw std::runtime_error{ "5 baud init: no response from ECU (timeout)" };
+		throw ProtocolException{ "5 baud init: no response from ECU (timeout)" };
 	}
 	if (respByte != INIT_5_BAUD_WAKEUP_SYNC_BYTE) {
-		throw std::runtime_error{ std::format(
+		throw ProtocolException{ std::format(
 			"5 baud init: got 0x{:02X} instead of 0x{:02X}", respByte, INIT_5_BAUD_WAKEUP_SYNC_BYTE) };
 	}
 
@@ -59,7 +58,7 @@ void IKWP::readACK(uint8_t byte) {
 
 	_transport->read(&readByte, 1);
 	if (readByte != byte) {
-		throw std::logic_error{ std::format("Complement read Failed, received 0x{:X} instead of 0x{:X}", readByte, byte) };
+		throw ProtocolException{ std::format("Complement read Failed, received 0x{:X} instead of 0x{:X}", readByte, byte) };
 	}
 }
 
@@ -96,7 +95,7 @@ void IKWP::writeByte(uint8_t byte) {
 	_transport->read(&echoByte, 1);
 	updateLastActivity();
 	if (echoByte != byte) {
-		throw std::runtime_error{ std::format(
+		throw ProtocolException{ std::format(
 			"Echo mismatch: sent 0x{:02X}, read back 0x{:02X}", byte, echoByte) };
 	}
 }

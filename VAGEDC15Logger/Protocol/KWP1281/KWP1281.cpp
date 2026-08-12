@@ -1,13 +1,26 @@
 #include "KWP1281.h"
+#include "KWP1281.h"
 #include "Clock.h"
 #include "Logging/Logger.h"
 #include "KWP1281Block.h"
 #include "KWP1281ACKBlock.h"
+#include "Protocol/ProtocolException.h"
+#include "Protocol/ConnectionGuard.h"
 #include <format>
+
 
 KWP1281::KWP1281(std::shared_ptr<ITransport> transport)
 	: IKWP(std::move(transport)), _count(0)
 {}
+
+KWP1281::~KWP1281()
+{
+	try {
+		disconnect();
+	}
+	catch (...) {}
+	
+}
 
 std::string KWP1281::connect(int controllerAddress)
 {
@@ -26,7 +39,7 @@ std::string KWP1281::connect(int controllerAddress)
 
 void KWP1281::disconnect()
 {
-	if (isDisconnectedDueToInactivity()) {
+	if (isDisconnectedDueToInactivity() || !_connected) {
 		_connected = false;
 		return;
 	}
@@ -37,10 +50,14 @@ void KWP1281::disconnect()
 }
 
 std::string KWP1281::requestECUID() {
+	ConnectionGuard g{ _connected };
+
 	KWP1281Block ecuIDBlock;
 	ecuIDBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitle::ECU_ID);
 	sendBlock(ecuIDBlock);
 	auto response = readBlocks();
+
+	g.commit();
 	return parseInitBlocks(response);
 }
 
@@ -79,14 +96,17 @@ void KWP1281::sendBlock(KWP1281Block& block)
 void KWP1281::sendACKBlockKeepAlive()
 {
 
+	ConnectionGuard g{ _connected };
+
 	sendACKBlock();
 	const auto response = readBlock();
 
 	if (response.title != static_cast<uint8_t>(KWP1281Block::BlockTitle::ACK)) {
-		throw std::logic_error{ std::format(
+		throw ProtocolException{ std::format(
 			"Keep-alive: expected ACK (0x09), got 0x{:X}", response.title) };
 	}
 
+	g.commit();
 }
 
 void KWP1281::onWakeUp(uint16_t version)
@@ -130,7 +150,7 @@ KWP1281Block KWP1281::readBlock()
 	uint8_t end = readByte();
 
 	if (end != 0x03) {
-		throw std::logic_error{ "End of block is not 0x03" };
+		throw ProtocolException{ "End of block is not 0x03" };
 	}
 	
 	_count = result.counter;

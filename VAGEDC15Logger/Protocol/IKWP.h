@@ -11,6 +11,7 @@
 class IKWP {
 public:
 	IKWP(std::shared_ptr<ITransport> transport);
+	virtual ~IKWP() = default;
 	void wakeUp(int controllerAddress);
 	ITransport& getTransport();
 	virtual int getBaudRate() const = 0;
