@@ -1,8 +1,7 @@
 #include "IKWP.h"
-#include "../Clock.h"
-#include "ftdi/ftd2xx.h"
-#include "../Protocol/Utilities.h"
-#include "../Logging/Logger.h"
+#include "Clock.h"
+#include "Protocol/Utilities.h"
+#include "Logging/Logger.h"
 
 #include <iostream>
 

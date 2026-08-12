@@ -1,8 +1,5 @@
 #include "CustomKWP2000.h"
 
-#include "../../Logging/Logger.h"
-#include "../../MeasurementCatalog.h"
-
 void CustomKWP2000::prepareLogVariables(const std::vector<uint16_t>& addresses)
 {
 

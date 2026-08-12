@@ -3,7 +3,6 @@
 #include <vector>
 #include <filesystem>
 #include <string_view>
-#include <span>
 #include <map>
 
 enum class SearchDirection { Forward, Backward };

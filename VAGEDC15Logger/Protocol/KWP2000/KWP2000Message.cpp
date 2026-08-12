@@ -1,8 +1,8 @@
 #include "KWP2000Message.h"
 
 #include <stdexcept>
-#include <format>
 #include <string>
+#include <format>
 
 std::vector<uint8_t> KWP2000Message::serialize() const
 {

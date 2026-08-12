@@ -1,9 +1,7 @@
 #include "KWP2000.h"
-#include "../../Protocol/Utilities.h"
-#include "../../Logging/Logger.h"
-#include "../../Clock.h"
-
-#include <iostream>
+#include "Protocol/Utilities.h"
+#include "Logging/Logger.h"
+#include "Clock.h"
 #include <format>
 
 KWP2000Message KWP2000::readMessage()

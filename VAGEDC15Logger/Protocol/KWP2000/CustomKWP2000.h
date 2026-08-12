@@ -1,7 +1,5 @@
 #pragma once
 #include "KWP2000.h"
-
-#include <string>
 #include <vector>
 
 

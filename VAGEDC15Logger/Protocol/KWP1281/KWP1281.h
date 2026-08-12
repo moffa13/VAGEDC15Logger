@@ -1,5 +1,5 @@
 #pragma once
-#include "../IKWP.h"
+#include "Protocol/IKWP.h"
 #include "KWP1281Block.h"
 
 #include <cstddef>

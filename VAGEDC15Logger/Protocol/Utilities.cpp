@@ -1,9 +1,5 @@
 #include "Utilities.h"
 
-#include <iostream>
-#include <string>
-#include <format>
-
 /*assert(Utilities::matchParity(0b01110000, true) == 0b11110000);
 assert(Utilities::matchParity(0b01110000, false) == 0b01110000);
 assert(Utilities::matchParity(0b01110001, true) == 0b01110001);

@@ -1,8 +1,6 @@
 #pragma once
-
-#include "../IKWP.h"
+#include "Protocol/IKWP.h"
 #include "KWP2000Message.h"
-
 #include <chrono>
 
 class KWP2000 : public IKWP

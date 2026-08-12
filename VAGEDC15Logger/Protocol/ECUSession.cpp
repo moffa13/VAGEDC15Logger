@@ -1,7 +1,7 @@
 #include "ECUSession.h"
 
-#include "../Clock.h"
-#include "../Logging/Logger.h"
+#include "Clock.h"
+#include "Logging/Logger.h"
 
 #include <memory>
 

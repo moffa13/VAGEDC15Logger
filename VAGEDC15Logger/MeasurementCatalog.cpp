@@ -1,7 +1,6 @@
 #include "Logging/Logger.h"
 #include "MeasurementCatalog.h"
 #include "Utilities.h"
-
 #include <format>
 #include <fstream>
 #include <map>

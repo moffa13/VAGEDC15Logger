@@ -1,5 +1,4 @@
 #include "Clock.h"
-#include "Diagnostics.h"
 #include "EDC15/EDC15File.h"
 #include "Logging/Logger.h"
 #include "MeasurementCatalog.h"
@@ -8,7 +7,6 @@
 #include "Protocol/KWP2000/CustomKWP2000.h"
 #include "Transport/FTDITransport.h"
 #include "Utilities.h"
-
 #include <vector>
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"

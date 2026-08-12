@@ -4,8 +4,6 @@
 #include <vector>
 #include <string>
 
-
-
 class KWP2000Message {
 public:
 

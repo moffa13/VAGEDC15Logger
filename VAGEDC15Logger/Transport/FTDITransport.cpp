@@ -1,5 +1,5 @@
 #include "FTDITransport.h"
-#include "../Logging/Logger.h"
+#include "Logging/Logger.h"
 #include <format>
 #include <string>
 #include <vector>
