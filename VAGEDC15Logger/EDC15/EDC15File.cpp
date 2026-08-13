@@ -42,6 +42,41 @@ std::vector<PatternByte> EDC15File::parsePattern(std::string_view pattern)
     return out;
 }
 
+std::vector<size_t> EDC15File::findPatterns(std::string_view pattern, size_t from,
+    std::optional<size_t> to,
+    SearchDirection dir) const
+{
+    std::vector<size_t> positions;
+    size_t startOffset{ from };
+
+    while (startOffset < _flashAsByte.size()) {
+        auto pos = findPattern(pattern, startOffset, to, dir);
+        if (pos) {
+            positions.push_back(*pos);
+            if (dir == SearchDirection::Forward) {
+                startOffset = (*pos) + 1;
+            }
+            else {
+                startOffset = (*pos);
+            }
+        }
+        else {
+            break;
+        }
+    }
+
+    return positions;
+}
+
+/// <summary>
+/// Find a pattern from a position in byte and to an optional position.
+/// The resulting pattern positions are within the from<->to bounds.
+/// </summary>
+/// <param name="pattern"></param>
+/// <param name="from"></param>
+/// <param name="to"></param>
+/// <param name="dir"></param>
+/// <returns></returns>
 std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t from,
     std::optional<size_t> to,
     SearchDirection dir) const
@@ -63,7 +98,7 @@ std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t fr
         throw std::invalid_argument{ "<To> has invalid value" };
     }
 
-    const size_t last = n - pat.size();
+    
 
     const auto match = [&](size_t pos) {
         for (size_t k = 0; k < pat.size(); ++k)
@@ -73,6 +108,7 @@ std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t fr
     };
 
     if (dir == SearchDirection::Forward) {
+        const size_t last = n - pat.size();
         if (from > last) return std::nullopt;
         const size_t stop = std::min(to.value_or(last), last);
         if (from > stop)
@@ -81,7 +117,8 @@ std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t fr
             if (match(pos)) return pos;
     }
     else {
-        const size_t start = std::min(from, last);
+        if (from < pat.size()) return std::nullopt;
+        const size_t start = from - pat.size();
         const size_t stop = to.value_or(0);
         if (stop > start)
             throw std::invalid_argument{ "findPattern: bound > from (backward)" };
@@ -140,15 +177,15 @@ std::map<uint16_t, uint16_t> EDC15File::getMessageToRamAddrFromMap() {
     std::map<uint16_t, uint16_t> messageLink;
     size_t startOffset{ 0 };
 
-    while (startOffset < _flashAsByte.size()) {
-        auto pos = findPattern("XX XX 04 00 05 00 0B 00 0C", startOffset);
 
-        if (pos) {
+        auto potentialPositions = findPatterns("XX XX 04 00 05 00 0B 00 0C", startOffset);
+
+        for (auto pos : potentialPositions) {
 
             // Map size is a word so should be on an even address
-            if (*pos % 2 != 0) { startOffset = *pos + 1; continue; }
+            if (pos % 2 != 0) { startOffset = pos + 1; continue; }
 
-            const size_t posWord = (*pos) / 2;
+            const size_t posWord = pos / 2;
             size_t mapSize = _flash[posWord];
 
             if (mapSize < 512 && _flash.size() >= posWord + 1 + mapSize * 2) {
@@ -157,13 +194,10 @@ std::map<uint16_t, uint16_t> EDC15File::getMessageToRamAddrFromMap() {
                 }
                 return messageLink;
             }
-            startOffset = (*pos) + 1;
-        }
-        else {
-            break;
+            startOffset = pos + 1;
         }
         
-    }
+
 
     throw std::logic_error{"No candidate for VAG message number translation found"};
    
@@ -183,6 +217,11 @@ void EDC15File::writeVagMessagesToFile(const std::filesystem::path& path)
         file << std::format("{:04X} {:04X}\n", message, addr);
     }
 
+}
+
+void EDC15File::findKWP2000TimingsP() {
+    auto movE404 = findPatterns("F6 XX 04 E4", 0);
+    int t = 0xFF;
 }
 
 void EDC15File::writeCustomLoggerToFile()
