@@ -1,5 +1,4 @@
 #include "IKWP.h"
-#include "IKWP.h"
 #include "Clock.h"
 #include "Protocol/Utilities.h"
 #include "Logging/Logger.h"
@@ -87,15 +86,36 @@ uint8_t IKWP::readByte()
 
 }
 
+std::vector<uint8_t> IKWP::readBytes(size_t n)
+{
+	std::vector<uint8_t> buf(n);
+
+	size_t got = 0;
+	while (got < n) {
+		const size_t r = _transport->read(buf.data() + got, n - got);
+		if (r == 0) {
+			throw ProtocolException{ std::format("Timeout: read {} of {} bytes", got, n) };
+		}
+		got += r;
+	}
+
+	updateLastActivity();
+	return buf;
+}
+
 bool IKWP::isDisconnectedDueToInactivity()
 {
 	return std::chrono::steady_clock::now() - getLastActivity() > std::chrono::milliseconds(getTimeout());
 }
 
-void IKWP::writeByte(uint8_t byte) {
+void IKWP::writeByte(uint8_t byte, bool readEcho) {
 	_transport->write(&byte, 1);
-	uint8_t echoByte;
-	_transport->read(&echoByte, 1);
+	if (!readEcho) return;
+
+	uint8_t echoByte{};
+	if (_transport->read(&echoByte, 1) != 1) {
+		throw ProtocolException{ "Timeout waiting for echo" };
+	}
 	updateLastActivity();
 	if (echoByte != byte) {
 		throw ProtocolException{ std::format(

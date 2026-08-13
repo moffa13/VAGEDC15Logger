@@ -4,6 +4,7 @@
 #include "Logging/Logger.h"
 #include "Clock.h"
 #include <format>
+#include <chrono>
 
 KWP2000::~KWP2000()
 {
@@ -14,6 +15,15 @@ KWP2000::~KWP2000()
 
 }
 
+void KWP2000::waitP3()
+{
+	const auto elapsed = std::chrono::steady_clock::now() - getLastActivity();
+	const auto target = std::chrono::milliseconds(P3);
+	if (elapsed < target) {
+		Clock::wait(std::chrono::duration_cast<std::chrono::milliseconds>( target - elapsed).count());
+	}
+}
+
 KWP2000Message KWP2000::readMessage()
 {
 
@@ -21,36 +31,39 @@ KWP2000Message KWP2000::readMessage()
 
 	uint8_t expectedChecksum{ 0 };
 
-	auto next = [&]() {
-		uint8_t b = readByte();
-		expectedChecksum += b; 
-		return b;
-	};
+	uint8_t format = readByte();
+	expectedChecksum += format;
 
-	uint8_t format = next();
 	uint8_t toRead = (format & 0x3F) - 1;
+
+	std::vector<uint8_t> read = readBytes(toRead + 3);
+
+	for (auto b : read) {
+		expectedChecksum += b;
+	}
 
 	
 	message.format = format;
-	message.target = next();
-	message.source = next();
-	message.sid = next();
+	message.target = read[0];
+	message.source = read[1];
+	message.sid = read[2];
 
-	// Optimize this by creating a readBytes Func
 	for (int i{ 0 }; i < toRead; ++i) {
-		message.data.push_back(next());
+		message.data.assign(read.begin() + 3, read.end());
 	}
 
 	uint8_t checksum = readByte();
 	
 
 	if (checksum != expectedChecksum){
-		throw ProtocolException{std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum)};
+		ProtocolException e{std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum)};
+		e.checksumRelated = true;
+		throw e;
 	}
 
 	if (message.sid == static_cast<uint8_t>(KWP2000Message::MessageSID::ERROR_SID)) {
 		const unsigned nrc = message.data.empty() ? 0 : message.data[1];
-		throw ProtocolException{ std::format("ECU negative response, NRC 0x{:02X}", nrc) };
+		throw ProtocolException{ std::format("ECU negative response, NRC 0x{:02X}\n, complete response: {}", nrc, message.toString()) };
 	}
 
 	return message;
@@ -59,17 +72,43 @@ KWP2000Message KWP2000::readMessage()
 void KWP2000::sendMessage(KWP2000Message& message)
 {
 
-	Clock::wait(P3);
+	waitP3();
 
 	message.source = 0xF1;
 	message.target = _controllerAddress;
 
 	auto bytes = message.serialize();
 
-	for (auto byte : bytes) {
-		writeByte(byte);
-		Clock::wait(P4);
+	for (size_t i = 0; i < bytes.size(); ++i) {
+		writeByte(bytes[i], false);
+		if (i + 1 < bytes.size()) Clock::wait(P4);
 	}
+
+
+	readBytes(bytes.size());
+
+}
+
+KWP2000Message KWP2000::sendReceive(KWP2000Message& message) {
+
+	int maxTry{ 3 };
+	int actTry{ 0 };
+
+	while (actTry <= maxTry) {
+
+		try {
+			sendMessage(message);
+			return readMessage();
+		}
+		catch (ProtocolException const& e) {
+			if (!e.checksumRelated || actTry == maxTry) throw;
+			Logger::debug("Checksum error, message will be send again");
+			// resync ?
+		}
+		actTry++;
+	}
+
+	throw ProtocolException{"UnHandled protocol exception"};
 
 }
 
@@ -86,6 +125,8 @@ void KWP2000::onWakeUp(uint16_t version)
 	_connected = true;
 	Logger::info("Connected to KWP2000 !");
 
+	Clock::wait(200);
+
 }
 
 void KWP2000::disconnect()
@@ -98,7 +139,6 @@ void KWP2000::disconnect()
 	KWP2000Message stop{};
 	stop.format = 0x80;
 	stop.sid = static_cast<uint8_t>(KWP2000Message::MessageSID::STOP_COMMUNICATION);
-	sendMessage(stop);
-	readMessage();      
+	sendReceive(stop);
 	_connected = false;
 }

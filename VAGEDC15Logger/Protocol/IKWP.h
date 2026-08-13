@@ -1,8 +1,6 @@
 #pragma once
-
 #include "Transport/ITransport.h"
 
-#include <cinttypes>
 #include <memory>
 #include <chrono>
 
@@ -21,8 +19,9 @@ public:
 	inline virtual std::chrono::steady_clock::time_point getLastActivity() final { return _lastActivity; }
 	bool isDisconnectedDueToInactivity();
 protected:
-	void writeByte(uint8_t byte);
+	void writeByte(uint8_t byte, bool readEcho = true);
 	uint8_t readByte();
+	std::vector<uint8_t> readBytes(size_t n);
 	void init5baud(uint8_t byte, bool parityEven = false);
 	void readACK(uint8_t byte);
 	void sendComplement(uint8_t byte);

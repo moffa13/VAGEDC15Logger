@@ -1,6 +1,9 @@
 #include "CustomKWP2000.h"
 #include "Protocol/ProtocolException.h"
 #include "Protocol/ConnectionGuard.h"
+#include "Logging/Logger.h"
+#include <filesystem>
+#include <fstream>
 
 
 void CustomKWP2000::prepareLogVariables(const std::vector<uint16_t>& addresses)
@@ -21,8 +24,7 @@ void CustomKWP2000::prepareLogVariables(const std::vector<uint16_t>& addresses)
 		setVarsMessage.data.push_back(static_cast<uint8_t>(addr & 0xFF));
 	}
 
-	sendMessage(setVarsMessage);
-	recv = readMessage();
+	recv = sendReceive(setVarsMessage);
 
 	_preparedCount = addresses.size();
 
@@ -48,8 +50,7 @@ std::vector<uint16_t> CustomKWP2000::customLogRead()
 	// Sub command to retrieve ram variables
 	getVarsMessage.data.push_back(0x02);
 
-	sendMessage(getVarsMessage);
-	recv = readMessage();
+	recv = sendReceive(getVarsMessage);
 
 	uint8_t messageSize = recv.data.size();
 
@@ -69,6 +70,104 @@ std::vector<uint16_t> CustomKWP2000::customLogRead()
 	g.commit();
 
 	return variables;
+}
+
+std::vector<uint16_t> CustomKWP2000::readRam(uint32_t addr, size_t size)
+{
+
+	if (size > MAX_READ_RAM) {
+		throw std::invalid_argument{std::format("A maximum of {} bytes can be read per request", MAX_READ_RAM)};
+	}
+
+	ConnectionGuard g{ _connected };
+
+	Logger::debug("Reading from 0x{:05X} to 0x{:05X}", addr, addr + size);
+
+	KWP2000Message getVarsMessage{};
+	KWP2000Message recv;
+	std::vector<uint16_t> chunk{};
+
+	uint8_t addrHigh = static_cast<uint8_t>(addr >> 16);
+	uint8_t addrMiddle = static_cast<uint8_t>(addr >> 8);
+	uint8_t addrLow = static_cast<uint8_t>(addr);
+
+	getVarsMessage.format = 0x80;
+	getVarsMessage.sid = 0x28;
+
+	// Sub command to read ram address
+	getVarsMessage.data.push_back(0x04);
+
+	// The address split into bytes
+	getVarsMessage.data.push_back(addrHigh);
+	getVarsMessage.data.push_back(addrMiddle);
+	getVarsMessage.data.push_back(addrLow);
+
+	// how many bytes to read
+	getVarsMessage.data.push_back(size);
+
+
+	recv = sendReceive(getVarsMessage);
+
+
+	uint8_t messageSize = recv.data.size();
+
+	if (messageSize % 2 != 0)
+		throw ProtocolException{ "ECU returned an odd number of bytes" };
+
+	chunk.reserve(messageSize / 2);
+
+	for (uint8_t i{ 0 }; i < messageSize; i += 2) {
+		chunk.push_back((static_cast<uint16_t>(recv.data[i+1]) << 8) | recv.data[i]);
+	}
+
+	g.commit();
+
+	return chunk;
+
+}
+
+std::vector<uint16_t> CustomKWP2000::readRamChunk(uint32_t startAddr, uint32_t stopAddr)
+{
+
+	std::vector<uint16_t> chunk;
+
+	size_t sizeByte = stopAddr - startAddr;
+
+	if (sizeByte % 2 != 0 || sizeByte == 0) {
+		throw std::invalid_argument{"Should read a pair number of bytes greater than 0"};
+	}
+
+	chunk.reserve(sizeByte / 2);
+
+	size_t maxRead{ MAX_READ_RAM };
+	uint32_t currAddr = startAddr;
+
+	while (currAddr < stopAddr) {
+		if (currAddr + MAX_READ_RAM > stopAddr)
+		{
+			maxRead = stopAddr - currAddr;
+		}
+		
+		auto&& newChunk = readRam(currAddr, maxRead);
+		chunk.insert(chunk.end(), std::make_move_iterator(newChunk.begin()), std::make_move_iterator(newChunk.end()));
+		
+		currAddr += maxRead;
+	}
+
+
+	return chunk;
+
+}
+
+void CustomKWP2000::dumpRamToFile(const std::filesystem::path& path, uint32_t startAddr, uint32_t stopAddr)
+{
+	std::ofstream f{ path, std::ios::out | std::ios::trunc | std::ios::binary };
+	if (!f) {
+		throw std::runtime_error{"Cannot open file"};
+	}
+	auto chunk = readRamChunk(startAddr, stopAddr);
+	
+	f.write(reinterpret_cast<const char*>(chunk.data()), static_cast<std::streamsize>(chunk.size() * sizeof(uint16_t)));
 }
 
 void CustomKWP2000::findFreeRam(uint32_t startAddr, uint32_t stopAddr, uint32_t nContiguousBytes)

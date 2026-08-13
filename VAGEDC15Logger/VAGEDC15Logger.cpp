@@ -12,7 +12,6 @@
 #include "Clock.h"
 #include <signal.h>
 #include <vector>
-#include <filesystem>
 #include <memory>
 #include <unordered_set>
 #include <algorithm>
@@ -51,7 +50,7 @@ int main(int argc, char* argv[])
                 return 0;
             }
 
-            std::vector<std::string> needInterface{ "log" };
+            std::vector<std::string> needInterface{ "log", "dump-ram"};
             std::shared_ptr<FTDITransport> ftdi;
 
             if (Utilities::contains(needInterface, cmd)) {
@@ -250,6 +249,15 @@ int main(int argc, char* argv[])
                 }
                 printUsage();
                 return 1;                
+            }
+            else if (cmd == "dump-ram") {
+                // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
+                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
+                CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
+
+                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
+                kwpTransition.connectKWP2000();
+                customKWP2000.dumpRamToFile("ramdumpcpp.bin", 0x0000, 0x10000);
             }
  
         }
