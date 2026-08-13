@@ -18,7 +18,7 @@ public:
 	virtual void disconnect() override;
 private:
 	virtual void onWakeUp(uint16_t version) override;
-	int P3{ 45 };
-	int P4{ 7 };
+	int P3{ 30 };
+	int P4{ 1 };
 };
 

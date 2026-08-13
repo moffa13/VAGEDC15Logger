@@ -11,6 +11,9 @@ IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transpo
 
 void IKWP::wakeUp(int controllerAddress)
 {
+
+	_transport->emptyRXBuffer();
+
 	_controllerAddress = controllerAddress;
 
 	Logger::debug("Attempting 5 baud init...");

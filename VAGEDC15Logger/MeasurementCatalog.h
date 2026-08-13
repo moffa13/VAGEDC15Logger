@@ -50,7 +50,7 @@ public:
     MeasurementCatalog(const std::filesystem::path& path);
     void associateECUSpecificBranching(std::map<uint16_t, uint16_t> const& association);
     std::string rawToPhysicalValue(uint16_t value, const Measurement* measurement);
-    std::string rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements);
+    std::vector<std::string> rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements);
     std::vector<std::string> rawToPhysicalValuesNoUnit(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements);
     std::map<uint16_t, uint16_t> fileReadMsgToRamAssociation(const std::filesystem::path& path);
     const std::vector<Measurement>& getCatalog() const;

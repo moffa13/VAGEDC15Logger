@@ -9,12 +9,13 @@
 #include "Transport/FTDITransport.h"
 #include "Utilities.h"
 #include "Logging/CSVLogger.h"
-
+#include "Clock.h"
 #include <signal.h>
 #include <vector>
 #include <filesystem>
 #include <memory>
 #include <unordered_set>
+#include <algorithm>
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
 #define CATALOG_FILENAME "message_numbers.txt"
@@ -113,13 +114,23 @@ int main(int argc, char* argv[])
                 std::vector<const Measurement*> measurements;
                 std::vector<std::string> uniqueNames;
                 std::unordered_set<const Measurement*> seen;
+                std::vector<size_t> widths; 
 
                 for (const auto& var : logVariablesStr) {
+    
+                    // Try to get address early to inform user it does not exist
                     const auto& measurement = catalog.getFromName(var);
                     if (!seen.insert(&measurement).second) {
                         Logger::warning("Variable '{}' already requested, ignoring duplicate", var);
                         continue;
                     }
+
+                    // Create a human readable value from a measurement, that will give e.g 1250rpm
+                    auto testMeasuremenHR = catalog.rawToPhysicalValue(9999, &measurement);
+                    // Create a vector containing the biggest size between the name and the HR value
+                    widths.push_back((std::max)({ var.size(), testMeasuremenHR.size(), size_t{8} }));
+
+
                     measurements.push_back(&measurement);
                     uniqueNames.push_back(var);
                 }
@@ -150,16 +161,19 @@ int main(int argc, char* argv[])
                 csvLogger.writeNames(logVariablesStr);
                 csvLogger.writeUnits(measurements);
 
-                Logger::print("{}", Utilities::toString(logVariablesStr));
+                Logger::print(Utilities::alignRow(logVariablesStr, widths));
                 while (!shouldClose) {
 
                     try {
 
                         const auto rawReponse = customKWP2000.customLogRead();
+                        // Formatted for the csv
                         const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, measurements);
-                        const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, measurements);
                         csvLogger.writeElements(responseConvertedNoUnit);
-                        Logger::overlay(responseHumanreadable);
+
+                        // Formatted for console output
+                        const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, measurements);
+                        Logger::overlay(Utilities::alignRow(responseHumanreadable, widths));
 
                     }
                     catch (const ProtocolException& e) {
@@ -167,9 +181,12 @@ int main(int argc, char* argv[])
                         csvLogger.warnConnectionLost();
                         Logger::error("A protocol error happened: {}", e.what());
                         Logger::info("Trying to reconnect...");
+                        // After a failure, wait the timeout of KWP2000
+                        Logger::debug("Waiting {} ms to let KWP2000 timeout", kwpTransition.kwp2000().getTimeout().count());
+                        Clock::wait(kwpTransition.kwp2000().getTimeout().count());
                         kwpTransition.connectKWP2000();
                         customKWP2000.prepareLogVariables(logVariables);
-                        Logger::print("{}", Utilities::toString(logVariablesStr));
+                        Logger::print(Utilities::alignRow(logVariablesStr, widths));
                     }
                     catch (const std::exception&) {
                         Logger::breakLine(2);

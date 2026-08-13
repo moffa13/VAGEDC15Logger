@@ -18,7 +18,8 @@ std::string CSVLogger::getTimestamp() const {
 
 void CSVLogger::write(std::string_view str) {
 	_file.write(str.data(), str.size());
-    _file.write("\r\n", 2);
+    _file.write("\n", 2);
+    _file.flush();
 }
 
 void CSVLogger::writeUnits(const std::vector<const Measurement*>& measurements) {

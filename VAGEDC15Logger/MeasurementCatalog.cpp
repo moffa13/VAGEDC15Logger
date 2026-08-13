@@ -62,25 +62,31 @@ std::string MeasurementCatalog::rawToPhysicalValue(uint16_t value, const Measure
 /// <returns>The formatted values joined by ", ", or an empty string when no value is given.</returns>
 /// <exception cref="std::runtime_error">The two containers have different sizes,
 /// meaning the ECU reply did not match the request.</exception>
-std::string MeasurementCatalog::rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements)
+std::vector<std::string> MeasurementCatalog::rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements)
 {
 
 	if (values.size() != measurements.size()) {
 		throw std::runtime_error{ "Number of received values is not the same as requested measurements" };
 	}
 
-	std::string res;
+	std::vector<std::string> res;
 	size_t i{ 0 };
 	for (const auto measurement : measurements) {
-		res += std::format("{}, ", rawToPhysicalValue(values[i], measurement));
+		res.push_back(rawToPhysicalValue(values[i], measurement));
 		i++;
 	}
-	if (!res.empty())
-		res.resize(res.size() - 2);
 
 	return res;
 }
 
+/// <summary>
+/// Turns raw values into meaningful values but without the unit.
+/// This is particularly useful to output in a CSV log
+/// </summary>
+/// <param name="values">The raw values directly out of the ECU's memory</param>
+/// <param name="measurements">Descriptors matching the values one-to-one. Must be the
+/// same size as <paramref name="values"/> and contain no null entry.</param>
+/// <returns>A vector containing all values represented by strings</returns>
 std::vector<std::string> MeasurementCatalog::rawToPhysicalValuesNoUnit(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements)
 {
 
@@ -333,7 +339,7 @@ void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 	else if (Utilities::contains(measurement.conversions, "xcdCARBT") || Utilities::contains(measurement.conversions, "xcdUMRT")) { // Temperatures (air, coolant)
 		measurement.conversionInfo.factor = 0.1;
 		measurement.conversionInfo.offset = -273.15;
-		measurement.conversionInfo.unit = "°C";
+		measurement.conversionInfo.unit = "deg C";
 	}
 	else if (Utilities::contains(measurement.conversions, "xcdCARBD") || Utilities::contains(measurement.conversions, "xcdUMRD")) { // Intake manifold pressure
 		measurement.conversionInfo.factor = 1;
@@ -372,10 +378,10 @@ void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 		measurement.conversionInfo.unit = "mg/str";
 	}
 	else if (Utilities::contains(measurement.conversions, "xcdCARBL")) { // Air mass (unsure it works)
-		/*measurement.conversionInfo.factor = 1;
+		measurement.conversionInfo.factor = 1;
 		measurement.conversionInfo.offset = 0;
 		measurement.conversionInfo.decimals = 2;
-		measurement.conversionInfo.unit = "mg/s";*/
+		measurement.conversionInfo.unit = "mg/s";
 	}
 
 	// FIX THE UMR1 UMR256 PROBLEM!!
