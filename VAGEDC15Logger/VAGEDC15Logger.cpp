@@ -36,6 +36,9 @@ extern "C" {
 int main(int argc, char* argv[])
 {
 
+    EDC15File ff{ "c:\\users\\moffa\\desktop\\polo-blt-ori.bin" };
+    ff.patchKWP2000CustomHandler("c:\\users\\moffa\\desktop\\polo-blt-ori.bin.patched.test.bin", "c:\\users\\moffa\\desktop\\ddli.bin");
+
     signal(SIGINT, sigINTHandler);
 
     Logger::print("----------- Welcome to VAGEDC15Logger -----------");
@@ -250,7 +253,7 @@ int main(int argc, char* argv[])
                 printUsage();
                 return 1;                
             }
-            else if (cmd == "dump-ram") {
+/*            else if (cmd == "dump-ram") {
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
                 auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
                 CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
@@ -258,7 +261,7 @@ int main(int argc, char* argv[])
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
                 kwpTransition.connectKWP2000();
                 customKWP2000.dumpRamToFile("ramdumpcpp.bin", 0x0000, 0x10000);
-            }
+            }*/
  
         }
         else {

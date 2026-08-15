@@ -1,14 +1,19 @@
 #include "EDC15File.h"
+#include "EDC15File.h"
+#include "EDC15File.h"
+#include "EDC15File.h"
+#include "EDC15File.h"
 #include <fstream>
 #include <cstdint>
 #include <vector>
 #include <optional>
 #include <string_view>
 #include <map>
+#include <span>
 
-EDC15File::EDC15File(std::filesystem::path const& path) : _flash(readFile(path)), _flashAsByte(readFileAsByteArray(path))
+EDC15File::EDC15File(std::filesystem::path const& path) : _flash(readFile(path))
 {
-
+    _sizeAsWord = _flash.size() / 2;
 }
 
 std::vector<PatternByte> EDC15File::parsePattern(std::string_view pattern)
@@ -49,7 +54,7 @@ std::vector<size_t> EDC15File::findPatterns(std::string_view pattern, size_t fro
     std::vector<size_t> positions;
     size_t startOffset{ from };
 
-    while (startOffset < _flashAsByte.size()) {
+    while (startOffset < _flash.size()) {
         auto pos = findPattern(pattern, startOffset, to, dir);
         if (pos) {
             positions.push_back(*pos);
@@ -82,7 +87,7 @@ std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t fr
     SearchDirection dir) const
 {
     const auto pat = parsePattern(pattern);
-    const size_t n = _flashAsByte.size();
+    const size_t n = _flash.size();
 
 
     if (pat.empty()) {
@@ -102,7 +107,7 @@ std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t fr
 
     const auto match = [&](size_t pos) {
         for (size_t k = 0; k < pat.size(); ++k)
-            if (!pat[k].wildcard && _flashAsByte[pos + k] != pat[k].value)
+            if (!pat[k].wildcard && _flash[pos + k] != pat[k].value)
                 return false;
         return true;
     };
@@ -129,8 +134,21 @@ std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t fr
     return std::nullopt;
 }
 
+bool EDC15File::isEmptyBlock(size_t addr, size_t len, uint8_t emptyChar) {
+    auto block = getBlock(addr, len);
+    for (size_t i{ 0 }; i < len; ++i) {
+        if (block[i] != emptyChar)
+            return false;
+    }
+    return true;
+}
 
-std::vector<uint8_t> EDC15File::readFileAsByteArray(const std::filesystem::path& path)
+std::span<const uint8_t> EDC15File::getBlock(size_t addr, size_t len) {
+    return std::span{ _flash }.subspan(addr, len);
+}
+
+
+std::vector<uint8_t> EDC15File::readFile(const std::filesystem::path& path)
 {
     std::ifstream file{ path, std::ios::binary | std::ios::ate };
     if (!file) {
@@ -146,30 +164,26 @@ std::vector<uint8_t> EDC15File::readFileAsByteArray(const std::filesystem::path&
     return data;
 }
 
-std::vector<uint16_t> EDC15File::readFile(const std::filesystem::path& path)
+void EDC15File::writeFile(const std::filesystem::path& path, const std::vector<uint8_t>& content)
 {
-    std::ifstream file{ path, std::ios::binary | std::ios::ate };
+    std::ofstream file{ path, std::ios::binary | std::ios::out | std::ios::trunc };
     if (!file) {
-        throw std::runtime_error{ std::format("Cannot open {}", path.string()) };
+        throw std::runtime_error{ std::format("Cannot open {} for writing", path.string()) };
     }
 
-    const auto size = file.tellg();
-    file.seekg(0);
+    file.write(reinterpret_cast<const char*>(content.data()), content.size());
+}
 
-    std::vector<uint16_t> data;
-    data.reserve(static_cast<size_t>(size / 2));
-    
-    for (int i{ 0 }; i < size / 2; ++i) {
-        uint8_t b1;
-        file.read(reinterpret_cast<char*>(&b1), 1);
-        uint8_t b2;
-        file.read(reinterpret_cast<char*>(&b2), 1);
-        // Little endian
-        uint16_t w = (static_cast<uint16_t>(b2) << 8) | static_cast<uint16_t>(b1);
-        data.push_back(w);
+uint16_t EDC15File::readWord(size_t pos) const {
+
+    if (pos > _flash.size() / 2) {
+        throw std::invalid_argument{std::format("Trying to access out of range address 0x{:05X} from file ", pos)};
     }
 
-    return data;
+    size_t posBase = pos * 2;
+
+    return (static_cast<uint16_t>(_flash[posBase + 1]) << 8) | _flash[posBase];
+  
 }
 
 // Find the most important map that maps VAG message number to ram address
@@ -186,11 +200,11 @@ std::map<uint16_t, uint16_t> EDC15File::getMessageToRamAddrFromMap() {
             if (pos % 2 != 0) { startOffset = pos + 1; continue; }
 
             const size_t posWord = pos / 2;
-            size_t mapSize = _flash[posWord];
+            size_t mapSize = readWord(posWord);
 
-            if (mapSize < 512 && _flash.size() >= posWord + 1 + mapSize * 2) {
+            if (mapSize < 512 && _sizeAsWord >= posWord + 1 + mapSize * 2) {
                 for (size_t i{ posWord + 1 }; i < posWord + mapSize + 1; ++i) {
-                    messageLink[_flash[i]] = _flash[i + mapSize];
+                    messageLink[readWord(i)] = readWord(i + mapSize);
                 }
                 return messageLink;
             }
@@ -220,8 +234,58 @@ void EDC15File::writeVagMessagesToFile(const std::filesystem::path& path)
 }
 
 void EDC15File::findKWP2000TimingsP() {
-    auto movE404 = findPatterns("F6 XX 04 E4", 0);
+    auto movE404 = findPatterns("46 XX 2E 00 ED XX", 0);
     int t = 0xFF;
+}
+
+void EDC15File::patchFileSegmentJump(const std::filesystem::path& path, std::vector<uint8_t> patch, size_t patchAddress, std::vector<uint8_t> padding, size_t callingAddress) {
+    if (patchAddress + patch.size() > _flash.size()) {
+        throw std::runtime_error{ "The patch overflows the file" };
+    }
+    
+    if (!isEmptyBlock(patchAddress, patch.size(), 0xC3)) {
+        throw std::runtime_error{"The place to insert patch is not empty in the original file"};
+    }
+
+    // Copy the patch
+    std::copy(patch.begin(), patch.end(), _flash.begin() + patchAddress);
+
+
+    // The 4 msbits represent the segment
+    // Flash is loaded at 0x80000 in ECU so +8
+    int segment = static_cast<uint8_t>(patchAddress >> 16) + 8;
+
+    std::vector<uint8_t> instruction{};
+    instruction.push_back(0xFA); // jmps
+    instruction.push_back(segment); // segment in ecu
+    instruction.push_back(static_cast<uint8_t>(patchAddress));
+    instruction.push_back(static_cast<uint8_t>(patchAddress >> 8));
+
+
+    // Copy the jump instruction
+    std::copy(instruction.begin(), instruction.end(), _flash.begin() + callingAddress);
+
+    // Copy the padding after instruction
+    std::copy(padding.begin(), padding.end(), _flash.begin() + callingAddress + instruction.size());
+
+
+    writeFile(path, _flash);
+}
+
+void EDC15File::patchKWP2000CustomHandler(const std::filesystem::path& finalFile, const std::filesystem::path& handlerBin) {
+
+    // nop nop
+    std::vector<uint8_t> padding{ 0xCC, 0x00, 0xCC, 0x00 };
+
+    size_t patchAddress{0xC420};
+    size_t callingAddress{0x346CA};
+
+    auto patch = readFile(handlerBin);
+
+    // The patch starts a patchAddress in the handlerBin file
+    patch.assign(patch.begin() + patchAddress, patch.end());
+
+    patchFileSegmentJump(finalFile, patch, patchAddress, padding, callingAddress);
 }
 
 void EDC15File::writeCustomLoggerToFile()
@@ -230,8 +294,6 @@ void EDC15File::writeCustomLoggerToFile()
     // Yet to be implemented
 
 }
-
-
 
 void EDC15File::writeTofile(uint32_t startAddr, std::vector<uint8_t> contents)
 {
