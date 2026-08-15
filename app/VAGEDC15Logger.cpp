@@ -36,9 +36,6 @@ extern "C" {
 int main(int argc, char* argv[])
 {
 
-    EDC15File ff{ "c:\\users\\moffa\\desktop\\polo-blt-ori.bin" };
-    ff.patchKWP2000CustomHandler("c:\\users\\moffa\\desktop\\polo-blt-ori.bin.patched.test.bin", "c:\\users\\moffa\\desktop\\ddli.bin");
-
     signal(SIGINT, sigINTHandler);
 
     Logger::print("----------- Welcome to VAGEDC15Logger -----------");

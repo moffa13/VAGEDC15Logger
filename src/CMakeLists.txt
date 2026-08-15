@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.20)
+project(VAGEDC15Logger LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20) 
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+add_library(vagedc15loggercore STATIC
+	Clock.cpp
+	Diagnostics.cpp
+	MeasurementCatalog.cpp
+	Utilities.cpp
+	EDC15/EDC15File.cpp
+	Logging/CSVLogger.cpp
+	Logging/Logger.cpp
+	Protocol/ECUSession.cpp
+	Protocol/IKWP.cpp
+	Protocol/Utilities.cpp
+	Protocol/KWP1281/KWP1281.cpp
+	Protocol/KWP1281/KWP1281ACKBlock.cpp
+	Protocol/KWP1281/KWP1281Block.cpp
+	Protocol/KWP2000/CustomKWP2000.cpp
+	Protocol/KWP2000/KWP2000.cpp
+	Protocol/KWP2000/KWP2000Message.cpp
+)
+
+target_include_directories(vagedc15loggercore PUBLIC ./)
