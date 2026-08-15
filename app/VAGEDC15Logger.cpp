@@ -1,3 +1,4 @@
+#include "Config.h"
 #include "EDC15/EDC15File.h"
 #include "Logging/Logger.h"
 #include "Protocol/ProtocolException.h"
@@ -17,6 +18,7 @@
 #include <algorithm>
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
+#define CONFIG_FILE "VAGEDC15Logger.cfg"
 #define CATALOG_FILENAME "message_numbers.txt"
 
 int main(int argc, char* argv[]);
@@ -43,6 +45,21 @@ int main(int argc, char* argv[])
     Logger::breakLine(1);
 
     try {
+
+        std::filesystem::path configPath{ CONFIG_FILE };
+
+        if (!std::filesystem::is_regular_file(CONFIG_FILE)) {
+            Logger::warning("No config file detected, creating one.");
+            Logger::breakLine(1);
+        }
+
+
+        Config conf{ configPath, true };
+
+        KWP2000TimingParams timingParams;
+        timingParams.P3 = conf.readKey<int>("p3");
+        timingParams.P4 = conf.readKey<int>("p4");
+
         if (argc > 1) {
             std::string cmd{ argv[1] };
             if (cmd == "list") {
@@ -137,7 +154,7 @@ int main(int argc, char* argv[])
                 logVariablesStr = std::move(uniqueNames);
 
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
-                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
+                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi, timingParams);
                 CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
 
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
@@ -250,7 +267,7 @@ int main(int argc, char* argv[])
                 printUsage();
                 return 1;                
             }
-/*            else if (cmd == "dump-ram") {
+            else if (cmd == "dump-ram") {
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
                 auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
                 CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
@@ -258,7 +275,7 @@ int main(int argc, char* argv[])
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
                 kwpTransition.connectKWP2000();
                 customKWP2000.dumpRamToFile("ramdumpcpp.bin", 0x0000, 0x10000);
-            }*/
+            }
  
         }
         else {

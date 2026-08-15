@@ -18,7 +18,7 @@ KWP2000::~KWP2000()
 void KWP2000::waitP3()
 {
 	const auto elapsed = std::chrono::steady_clock::now() - getLastActivity();
-	const auto target = std::chrono::milliseconds(P3);
+	const auto target = std::chrono::milliseconds(_timingParams.P3);
 	if (elapsed < target) {
 		Clock::wait(std::chrono::duration_cast<std::chrono::milliseconds>( target - elapsed).count());
 	}
@@ -81,7 +81,7 @@ void KWP2000::sendMessage(KWP2000Message& message)
 
 	for (size_t i = 0; i < bytes.size(); ++i) {
 		writeByte(bytes[i], false);
-		if (i + 1 < bytes.size()) Clock::wait(P4);
+		if (i + 1 < bytes.size()) Clock::wait(_timingParams.P4);
 	}
 
 

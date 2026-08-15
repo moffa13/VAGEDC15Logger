@@ -8,6 +8,7 @@ namespace Utilities
 {
 
 	std::string normalize(std::string_view s);
+	std::string toLower(std::string_view s);
 	std::vector<std::string> split(std::string_view line, char sep);
 	std::string_view trim(std::string_view s);
 	std::string alignRow(const std::vector<std::string>& cells, const std::vector<size_t>& widths);

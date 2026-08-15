@@ -5,8 +5,13 @@ FetchContent_Declare(googletest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)   # MSVC
 FetchContent_MakeAvailable(googletest)
 
-add_executable(tests test_kwp1281.cpp test_catalog.cpp test_patch.cpp)
-target_link_libraries(tests PRIVATE vagedc15 GTest::gtest_main)
+
+
+add_executable(tests test_kwp1281.cpp test_catalog.cpp test_edc15file.cpp)
+target_link_libraries(tests PRIVATE vagedc15loggercore GTest::gtest_main)
+
+target_compile_definitions(tests PRIVATE
+    TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
 
 include(GoogleTest)
 gtest_discover_tests(tests)

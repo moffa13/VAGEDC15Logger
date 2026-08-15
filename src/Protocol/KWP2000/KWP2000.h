@@ -3,11 +3,16 @@
 #include "KWP2000Message.h"
 #include <chrono>
 
+struct KWP2000TimingParams {
+	unsigned P3 = 55;
+	unsigned P4 = 5;
+};
+
 class KWP2000 : public IKWP
 {
 public:
-	KWP2000(std::shared_ptr<ITransport> transport)
-		: IKWP(std::move(transport))
+	KWP2000(std::shared_ptr<ITransport> transport, KWP2000TimingParams timingParams = {})
+		: IKWP(std::move(transport)), _timingParams(_timingParams)
 	{}
 	virtual ~KWP2000();
 	void waitP3();
@@ -21,7 +26,6 @@ protected:
 	KWP2000Message sendReceive(KWP2000Message& message);
 private:
 	virtual void onWakeUp(uint16_t version) override;
-	int P3{ 25 };
-	int P4{ 5 };
+	KWP2000TimingParams _timingParams;
 };
 

@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_library(vagedc15loggercore STATIC
+	Config.cpp
 	Clock.cpp
 	Diagnostics.cpp
 	MeasurementCatalog.cpp
