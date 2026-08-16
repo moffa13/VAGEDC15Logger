@@ -30,16 +30,23 @@ inline T Config::readKey(const std::string& name) const
 
 	const std::string& val = it->second;
 
-	if constexpr (std::is_same<T, std::string>()) {
+	if constexpr (std::is_same_v<T, std::string>) {
 		return val;
 	}
-	else if constexpr (std::is_same<T, bool>()) {
+	else if constexpr (std::is_same_v<T, bool>) {
 		return val == "1" || val == "true" || val == "yes";
+	}
+	else if constexpr (std::is_same_v<T, char>) {
+		if (val.size() != 1) {
+			throw std::runtime_error{
+				std::format("Invalid value for {} -> {} (expected a single character)", name, val) };
+		}
+		return val[0];
 	}
 	else {
 		T value{};
-		auto [it, err] = std::from_chars(val.data(), val.data() + val.size(), value);
-		if (err != std::errc{} || it != val.data() + val.size()) {
+		auto [ptr, err] = std::from_chars(val.data(), val.data() + val.size(), value);
+		if (err != std::errc{} || ptr != val.data() + val.size()) {
 			throw std::runtime_error{std::format("Invalid value for {} -> {}", name, val)};
 		}
 		return value;

@@ -28,6 +28,8 @@ void Config::defaultValue()
 	
 	_parameters["p3"] = "55";
 	_parameters["p4"] = "5";
+	_parameters["csv_separator"] = ",";
+	
 
 }
 

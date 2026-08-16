@@ -116,7 +116,7 @@ int main(int argc, char* argv[])
 
 
 
-                CSVLogger csvLogger{ filename };
+                CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator")};
 
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
 
@@ -151,6 +151,9 @@ int main(int argc, char* argv[])
                     uniqueNames.push_back(var);
                 }
 
+                csvLogger.writeNames(logVariablesStr, measurements);
+                csvLogger.writeUnits(measurements);
+
                 logVariablesStr = std::move(uniqueNames);
 
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
@@ -174,8 +177,7 @@ int main(int argc, char* argv[])
                 Logger::print("---------- Measuring values ----------");
                 Logger::breakLine(2);
 
-                csvLogger.writeNames(logVariablesStr);
-                csvLogger.writeUnits(measurements);
+                
 
                 Logger::print(Utilities::alignRow(logVariablesStr, widths));
                 while (!shouldClose) {
