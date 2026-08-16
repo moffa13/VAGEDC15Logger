@@ -5,10 +5,10 @@
 #include "Protocol/ProtocolException.h"
 #include <iostream>
 
-IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transport)), _controllerAddress(-1), _connected(false)
+IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transport)), _controllerAddress(1), _connected(false)
 {}
 
-void IKWP::wakeUp(int controllerAddress)
+void IKWP::wakeUp(uint8_t controllerAddress)
 {
 
 	_transport->emptyRXBuffer();

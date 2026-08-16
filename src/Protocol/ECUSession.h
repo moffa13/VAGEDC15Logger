@@ -5,14 +5,13 @@
 #include "KWP2000/KWP2000.h"
 
 #include <memory>
-#include <string>
 
 class ECUSession
 {
 
 public:
-	ECUSession(int controllerAddress, std::unique_ptr<KWP1281> kwp1281, std::unique_ptr<KWP2000> kwp2000);
-	ECUSession(int controllerAddress, std::shared_ptr<ITransport> transport);
+	ECUSession(uint8_t controllerAddress, std::unique_ptr<KWP1281> kwp1281, std::unique_ptr<KWP2000> kwp2000);
+	ECUSession(uint8_t controllerAddress, std::shared_ptr<ITransport> transport);
 	void connectKWP1281();
 	void connectKWP2000();
 
@@ -20,7 +19,7 @@ public:
 	KWP2000& kwp2000();
 
 private:
-	int _controllerAddress;
+	uint8_t _controllerAddress;
 	std::unique_ptr<KWP1281> _kwp1281;
 	std::unique_ptr<KWP2000> _kwp2000;
 	

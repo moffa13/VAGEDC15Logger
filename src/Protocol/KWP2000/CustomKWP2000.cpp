@@ -52,7 +52,8 @@ std::vector<uint16_t> CustomKWP2000::customLogRead()
 
 	recv = sendReceive(getVarsMessage);
 
-	uint8_t messageSize = recv.data.size();
+	// Size is determined by 6 bytes so it surely fits into an uint8_t
+	uint8_t messageSize = static_cast<uint8_t>(recv.data.size());
 
 	if (messageSize % 2 != 0)
 		throw ProtocolException{ "ECU returned an odd number of bytes" };
@@ -103,13 +104,14 @@ std::vector<uint16_t> CustomKWP2000::readRam(uint32_t addr, size_t size)
 	getVarsMessage.data.push_back(addrLow);
 
 	// how many bytes to read
-	getVarsMessage.data.push_back(size);
+	// cast to uint8_t because max can be read ~62
+	getVarsMessage.data.push_back(static_cast<uint8_t>(size));
 
 
 	recv = sendReceive(getVarsMessage);
 
 
-	uint8_t messageSize = recv.data.size();
+	uint8_t messageSize = static_cast<uint8_t>(recv.data.size());
 
 	if (messageSize % 2 != 0)
 		throw ProtocolException{ "ECU returned an odd number of bytes" };
@@ -139,7 +141,7 @@ std::vector<uint16_t> CustomKWP2000::readRamChunk(uint32_t startAddr, uint32_t s
 
 	chunk.reserve(sizeByte / 2);
 
-	size_t maxRead{ MAX_READ_RAM };
+	uint32_t maxRead{ MAX_READ_RAM };
 	uint32_t currAddr = startAddr;
 
 	while (currAddr < stopAddr) {

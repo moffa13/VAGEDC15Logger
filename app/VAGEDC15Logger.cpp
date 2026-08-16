@@ -232,7 +232,7 @@ int main(int argc, char* argv[])
                         Logger::info("Trying to reconnect...");
                         // After a failure, wait the timeout of KWP2000
                         Logger::debug("Waiting {} ms to let KWP2000 timeout", kwpTransition.kwp2000().getTimeout().count());
-                        Clock::wait(kwpTransition.kwp2000().getTimeout().count());
+                        Clock::wait(static_cast<int>(kwpTransition.kwp2000().getTimeout().count()));
                         kwpTransition.connectKWP2000();
                         customKWP2000.prepareLogVariables(logVariables);
                         Logger::print(Utilities::alignRow(logVariablesStr, widths));

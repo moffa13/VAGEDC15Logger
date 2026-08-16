@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <chrono>
+#include <cstdint>
 
 #define INIT_5_BAUD_WAKEUP_SYNC_BYTE 0x55
 
@@ -10,7 +11,7 @@ class IKWP {
 public:
 	IKWP(std::shared_ptr<ITransport> transport);
 	virtual ~IKWP() = default;
-	void wakeUp(int controllerAddress);
+	void wakeUp(uint8_t controllerAddress);
 	ITransport& getTransport();
 	virtual int getBaudRate() const = 0;
 	virtual void disconnect() = 0;
@@ -26,7 +27,7 @@ protected:
 	void readACK(uint8_t byte);
 	void sendComplement(uint8_t byte);
 	virtual void onWakeUp(uint16_t version) = 0;
-	int _controllerAddress{ -1 };
+	uint8_t _controllerAddress{ 1 };
 	bool _parityEven{ false };
 	bool _connected{ false };
 	std::shared_ptr<ITransport> _transport;

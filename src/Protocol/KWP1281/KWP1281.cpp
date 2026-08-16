@@ -22,7 +22,7 @@ KWP1281::~KWP1281()
 	
 }
 
-std::string KWP1281::connect(int controllerAddress)
+std::string KWP1281::connect(uint8_t controllerAddress)
 {
 
 	_count = 0; // In case we reconnect to the control unit

@@ -1,9 +1,6 @@
 #pragma once
 #include "Protocol/IKWP.h"
 #include "KWP1281Block.h"
-
-#include <cstddef>
-#include <cinttypes>
 #include <string>
 
 class KWP1281 : public IKWP
@@ -11,7 +8,7 @@ class KWP1281 : public IKWP
 public:
 	KWP1281(std::shared_ptr<ITransport> transport);
 	virtual ~KWP1281();
-	std::string connect(int controllerAddress);
+	std::string connect(uint8_t controllerAddress);
 	virtual void disconnect() override;
 	std::string requestECUID();
 	static std::string parseInitBlocks(const std::vector<KWP1281Block>& blocks);
@@ -26,7 +23,7 @@ private:
 	void sendBlock(KWP1281Block& block);
 	KWP1281Block readBlock();
 	std::vector<KWP1281Block> readBlocks();
-	int _count{ 0 };
+	uint8_t _count{ 0 };
 
 };
 

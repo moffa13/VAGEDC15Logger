@@ -129,8 +129,6 @@ std::map<uint16_t, uint16_t> MeasurementCatalog::fileReadMsgToRamAssociation(con
 	std::string line;
 	while (std::getline(catalogFile, line)) {
 
-		size_t index{ 0 };
-
 		uint16_t messageNumber{ 0 };
 		uint16_t ramAddr{ 0 };
 

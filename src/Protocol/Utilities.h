@@ -1,6 +1,6 @@
 #pragma once
-#include <cinttypes>
-#include <string>
+
+#include <cstdint>
 
 namespace Protocol {
 

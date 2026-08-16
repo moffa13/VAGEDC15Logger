@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cinttypes>
 #include <vector>
 
 class KWP1281Block
@@ -16,8 +15,8 @@ public:
         ASCII = 0xF6
     };
 
-    uint8_t counter = -1;
-    uint8_t title = -1;
+    uint8_t counter = 0;
+    uint8_t title = 0;
     std::vector<uint8_t> data;
 
     std::vector<uint8_t> serialize(bool addEndByte = false) const;

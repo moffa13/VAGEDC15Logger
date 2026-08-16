@@ -20,7 +20,7 @@ void KWP2000::waitP3()
 	const auto elapsed = std::chrono::steady_clock::now() - getLastActivity();
 	const auto target = std::chrono::milliseconds(_timingParams.P3);
 	if (elapsed < target) {
-		Clock::wait(std::chrono::duration_cast<std::chrono::milliseconds>( target - elapsed).count());
+		Clock::wait(static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>( target - elapsed).count()));
 	}
 }
 

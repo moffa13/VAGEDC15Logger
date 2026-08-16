@@ -4,6 +4,10 @@ project(VAGEDC15Logger LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20) 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+add_compile_options(
+    $<$<CXX_COMPILER_ID:MSVC>:/W4>
+)
+
 add_subdirectory(src)
 add_subdirectory(app)
 

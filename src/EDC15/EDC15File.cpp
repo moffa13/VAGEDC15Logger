@@ -249,7 +249,7 @@ void EDC15File::patchFileSegmentJump(const std::filesystem::path& path, std::vec
 
     // The 4 msbits represent the segment
     // Flash is loaded at 0x80000 in ECU so +8
-    int segment = static_cast<uint8_t>(patchAddress >> 16) + 8;
+    uint8_t segment = static_cast<uint8_t>(patchAddress >> 16) + 8;
 
     std::vector<uint8_t> instruction{};
     instruction.push_back(0xFA); // jmps
