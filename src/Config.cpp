@@ -26,8 +26,8 @@ Config::Config(std::filesystem::path path, bool saveIfNoFile) : _path(std::move(
 void Config::defaultValue()
 {
 	
-	_parameters["P3"] = "55";
-	_parameters["P4"] = "5";
+	_parameters["p3"] = "55";
+	_parameters["p4"] = "5";
 
 }
 

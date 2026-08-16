@@ -377,6 +377,18 @@ void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 		measurement.conversionInfo.decimals = 2;
 		measurement.conversionInfo.unit = "mg/str";
 	}
+	else if (Utilities::contains(measurement.conversions, "xcdCARBV")) { // Speed kph
+		measurement.conversionInfo.factor = 0.01;
+		measurement.conversionInfo.offset = 0;
+		measurement.conversionInfo.decimals = 2;
+		measurement.conversionInfo.unit = "km/h";
+	}
+	else if (Utilities::contains(measurement.conversions, "xcdUMRB")) { // Acceleration m/s2
+		measurement.conversionInfo.factor = 0.085;
+		measurement.conversionInfo.offset = 0;
+		measurement.conversionInfo.decimals = 3;
+		measurement.conversionInfo.unit = "m/s^2";
+	}
 	else if (Utilities::contains(measurement.conversions, "xcdCARBL")) { // Air mass (unsure it works)
 		measurement.conversionInfo.factor = 1;
 		measurement.conversionInfo.offset = 0;

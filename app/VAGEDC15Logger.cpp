@@ -275,6 +275,8 @@ int main(int argc, char* argv[])
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
                 kwpTransition.connectKWP2000();
                 customKWP2000.dumpRamToFile("ramdumpcpp.bin", 0x0000, 0x10000);
+
+                Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
             }
  
         }
@@ -314,6 +316,8 @@ void printUsage() {
     Logger::breakLine(1);
     Logger::print("Examples:");
     Logger::print("  VAGEDC15Logger.exe list");
+    Logger::print("  VAGEDC15Logger.exe list-pid");
+    Logger::print("  VAGEDC15Logger.exe list-pid alias-only");
     Logger::print("  VAGEDC15Logger.exe log A6000001 dzmnmit anmWTF");
     Logger::print("  VAGEDC15Logger.exe log A6000001 rpm coolant-temp");
     Logger::print("  VAGEDC15Logger.exe log A6000001 --file test.csv dzmnmit anmWTF");

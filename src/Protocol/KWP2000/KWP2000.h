@@ -12,7 +12,7 @@ class KWP2000 : public IKWP
 {
 public:
 	KWP2000(std::shared_ptr<ITransport> transport, KWP2000TimingParams timingParams = {})
-		: IKWP(std::move(transport)), _timingParams(_timingParams)
+		: IKWP(std::move(transport)), _timingParams(timingParams)
 	{}
 	virtual ~KWP2000();
 	void waitP3();
