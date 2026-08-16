@@ -1,3 +1,10 @@
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 #include "Config.h"
 #include "EDC15/EDC15File.h"
 #include "Logging/Logger.h"
@@ -11,11 +18,13 @@
 #include "Utilities.h"
 #include "Logging/CSVLogger.h"
 #include "Clock.h"
+#include "resource.h"
 #include <signal.h>
 #include <vector>
 #include <memory>
 #include <unordered_set>
 #include <algorithm>
+
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
 #define CONFIG_FILE "VAGEDC15Logger.cfg"
@@ -35,9 +44,25 @@ extern "C" {
     }
 }
 
+
+void createMessageNumberIfNotExists() {
+    #ifdef _WIN32
+        if (std::filesystem::is_regular_file(CATALOG_FILENAME)) return;
+        HRSRC h = FindResourceA(nullptr, MAKEINTRESOURCEA(IDR_RCDATA1), RT_RCDATA);
+        if (!h) return;
+        HGLOBAL g = LoadResource(nullptr, h);
+        std::ofstream f{ CATALOG_FILENAME , std::ios::out | std::ios::trunc };
+        f.write(static_cast<const char*>(LockResource(g)), SizeofResource(nullptr, h));
+    #else
+        return;
+    #endif
+}
+
+
+
 int main(int argc, char* argv[])
 {
-
+    createMessageNumberIfNotExists();
     signal(SIGINT, sigINTHandler);
 
     Logger::print("----------- Welcome to VAGEDC15Logger -----------");
@@ -52,7 +77,6 @@ int main(int argc, char* argv[])
             Logger::warning("No config file detected, creating one.");
             Logger::breakLine(1);
         }
-
 
         Config conf{ configPath, true };
 

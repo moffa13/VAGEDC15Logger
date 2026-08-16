@@ -20,7 +20,7 @@ ECUSession::ECUSession(int controllerAddress, std::shared_ptr<ITransport> transp
 
 }
 
-std::string ECUSession::connectKWP1281()
+void ECUSession::connectKWP1281()
 {
 	if (kwp2000().isConnected()) {
 		Logger::info("KWP2000 is connected, disconnecting to access KWP1281 session");
@@ -33,7 +33,8 @@ std::string ECUSession::connectKWP1281()
 	Logger::info("Connecting to KWP1281....");
 
 	_kwp1281->getTransport().setBaudRate(_kwp1281->getBaudRate());
-	return _kwp1281->connect(_controllerAddress);
+	auto ecuID = _kwp1281->connect(_controllerAddress);
+	Logger::info("Connected to ECU : {}", ecuID);
 }
 
 void ECUSession::connectKWP2000()

@@ -13,7 +13,7 @@ class ECUSession
 public:
 	ECUSession(int controllerAddress, std::unique_ptr<KWP1281> kwp1281, std::unique_ptr<KWP2000> kwp2000);
 	ECUSession(int controllerAddress, std::shared_ptr<ITransport> transport);
-	std::string connectKWP1281();
+	void connectKWP1281();
 	void connectKWP2000();
 
 	KWP1281& kwp1281();
