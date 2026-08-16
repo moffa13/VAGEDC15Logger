@@ -6,7 +6,6 @@
 #include <chrono>
 #include "Utilities.h"
 
-
 class CSVLogger
 {
 public:
@@ -19,6 +18,13 @@ public:
 	inline void writeNames(const Container& elements, const std::vector<const Measurement*>& oriMeasurements);
 	template<typename Container>
 	inline void writeElements(const Container& elements);
+	inline bool hasDerivedFilename() const {
+		return _hasDerivedFilename;
+	}
+	inline bool fileAlreadyExists() const {
+		return _fileAlreadyExists;
+	}
+	static constexpr char default_separator = ',';
 private:
 	void warnMessage(std::string message);
 	std::string getTimestamp() const;
@@ -29,6 +35,8 @@ private:
 	std::vector<std::string> _names;
 	bool _wroteNames{ false };
 	bool _wroteUnits{ false };
+	bool _hasDerivedFilename{ false };
+	bool _fileAlreadyExists{ false };
 	std::string _path;
 };
 

@@ -3,32 +3,21 @@
 
 #include <fstream>
 #include <format>
+#include "Logging/CSVLogger.h"
 
 Config::Config() {
-	defaultValue();
 }
 
 Config::Config(std::filesystem::path path, bool saveIfNoFile) : _path(std::move(path))
 {
 
 	if (!std::filesystem::is_regular_file(_path)) {
-		defaultValue();
 		if(saveIfNoFile)
 			saveConfig();
 	}
 	else {
 		readConfig();
 	}
-	
-
-}
-
-void Config::defaultValue()
-{
-	
-	_parameters["p3"] = "55";
-	_parameters["p4"] = "5";
-	_parameters["csv_separator"] = ",";
 	
 
 }

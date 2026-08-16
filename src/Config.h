@@ -9,14 +9,40 @@ public:
 		Config();
 		Config(std::filesystem::path path, bool saveIfNoFile = false);
 		template<typename T>
+		T readKey(const std::string& name, T defaultV);
+		template<typename T>
 		T readKey(const std::string& name) const;
 private:
 	std::filesystem::path _path;
 	std::unordered_map<std::string, std::string> _parameters;
 	void readConfig();
 	void saveConfig();
-	void defaultValue();
 };
+
+template<typename T>
+inline T Config::readKey(const std::string& name, T defaultV)
+{
+	std::string serialized;
+	if constexpr (std::is_same_v<T, std::string>) {
+		serialized = defaultV;
+	}
+	else if constexpr (std::is_same_v<T, char>) {
+		serialized = std::string(1, defaultV);
+	}
+	else if constexpr (std::is_same_v<T, bool>) {
+		serialized = defaultV ? "true" : "false";
+	}
+	else {
+		serialized = std::format("{}", defaultV);
+	}
+
+	auto [_, inserted] = _parameters.try_emplace(name, std::move(serialized));
+	if (inserted) {
+		saveConfig();
+		return defaultV;
+	}
+	return readKey<T>(name);
+}
 
 template<typename T>
 inline T Config::readKey(const std::string& name) const

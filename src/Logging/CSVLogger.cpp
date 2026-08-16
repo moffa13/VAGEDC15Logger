@@ -11,6 +11,9 @@ CSVLogger::CSVLogger(const std::filesystem::path& path, char separator) : _sep(s
     if (!std::filesystem::is_regular_file(path)) {
         std::ofstream{path};
     }
+    else {
+        _fileAlreadyExists = true;
+    }
 
     _file.open(path, std::ios::in | std::ios::out | std::ios::ate);
 
@@ -26,6 +29,7 @@ void CSVLogger::deriveNewFilename()
     auto local = std::chrono::current_zone()->to_local(now);
     auto ts = std::format("{}.{:%d-%m-%y-%H-%M-%S}.csv", _path, std::chrono::floor<std::chrono::seconds>(local));
     _file = std::fstream{ ts, std::ios::out | std::ios::trunc };
+    _hasDerivedFilename = true;
 }
 
 std::string CSVLogger::getTimestamp() const {

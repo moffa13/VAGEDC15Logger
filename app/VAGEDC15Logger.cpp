@@ -57,8 +57,8 @@ int main(int argc, char* argv[])
         Config conf{ configPath, true };
 
         KWP2000TimingParams timingParams;
-        timingParams.P3 = conf.readKey<int>("p3");
-        timingParams.P4 = conf.readKey<int>("p4");
+        timingParams.P3 = conf.readKey<int>("p3", KWP2000::defaultP3);
+        timingParams.P4 = conf.readKey<int>("p4", KWP2000::defaultP4);
 
         if (argc > 1) {
             std::string cmd{ argv[1] };
@@ -116,7 +116,7 @@ int main(int argc, char* argv[])
 
 
 
-                CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator")};
+                CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator", ',')};
 
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
 
@@ -153,6 +153,13 @@ int main(int argc, char* argv[])
 
                 csvLogger.writeNames(logVariablesStr, measurements);
                 csvLogger.writeUnits(measurements);
+
+                if (csvLogger.hasDerivedFilename()) {
+                    Logger::warning("A new log file was created because the headers were not the same.");
+                }
+                else if (csvLogger.fileAlreadyExists()) {
+                    Logger::warning("The log file already exists, appending to it.");
+                }
 
                 logVariablesStr = std::move(uniqueNames);
 
