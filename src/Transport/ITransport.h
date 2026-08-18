@@ -1,6 +1,6 @@
 #pragma once
-#include <cinttypes>
-
+#include <cstdint>
+#include <cstddef>
 enum class Parity { None, Odd, Even, Mark, Space };
 
 class ITransport {

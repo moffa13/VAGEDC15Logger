@@ -19,6 +19,8 @@
 #include "Logging/CSVLogger.h"
 #include "Clock.h"
 #include "resource.h"
+
+#include <atomic>
 #include <signal.h>
 #include <vector>
 #include <memory>
@@ -98,13 +100,8 @@ int main(int argc, char* argv[])
 
                 if (argc >= 3) {
                     ftdi = std::make_shared<FTDITransport>(argv[2], 9600);
-                    if (ftdi->open()) {
-                        Logger::info("Successfully connected to FTDI interface");
-                    }
-                    else {
-                        Logger::error("Error opening FTDI interface");
-                        return 2;
-                    }
+                    ftdi->open();
+                    Logger::info("Successfully connected to FTDI interface");
                 }
                 else {
                     Logger::warning("No interface specified");
