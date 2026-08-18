@@ -98,9 +98,7 @@ bool FTDITransport::open() {
 		&_handle
 	);
 
-	if (status != FT_OK) {
-		return false;
-	}
+	check(status, "FT_OpenEx");
 
 	setBaudRate(_baudRate);
 	setParity(Parity::None);

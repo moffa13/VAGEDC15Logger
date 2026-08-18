@@ -5,6 +5,7 @@
 #include <string_view>
 #include <map>
 #include <span>
+#include <optional>
 
 enum class SearchDirection { Forward, Backward };
 

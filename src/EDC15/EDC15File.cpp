@@ -6,6 +6,7 @@
 #include <string_view>
 #include <map>
 #include <span>
+#include <format>
 
 EDC15File::EDC15File(std::filesystem::path const& path) : _flash(readFile(path))
 {
