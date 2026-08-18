@@ -1,6 +1,0 @@
-// Microsoft Visual C++ generated resource script.
-//
-#include "resource.h"
-
-IDR_RCDATA1             RCDATA                  "message_numbers.txt"
-

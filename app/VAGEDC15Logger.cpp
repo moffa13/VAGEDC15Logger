@@ -18,7 +18,7 @@
 #include "Utilities.h"
 #include "Logging/CSVLogger.h"
 #include "Clock.h"
-#include "resource.h"
+#include "message_numbers.h"
 
 #include <atomic>
 #include <signal.h>
@@ -46,7 +46,9 @@ extern "C" {
     }
 }
 
-
+/*
+// Windows way of embedding the message_numbers.txt file inside executable
+// was replaced by a header containing raw literal string
 void createMessageNumberIfNotExists() {
     #ifdef _WIN32
         if (std::filesystem::is_regular_file(CATALOG_FILENAME)) return;
@@ -58,6 +60,12 @@ void createMessageNumberIfNotExists() {
     #else
         return;
     #endif
+}*/
+
+
+void createMessageNumberIfNotExists() {
+    std::ofstream f{ CATALOG_FILENAME , std::ios::out | std::ios::trunc };
+    f.write(static_cast<const char*>(MESSAGE_NUMBERS_TXT_DATA), sizeof(MESSAGE_NUMBERS_TXT_DATA));
 }
 
 

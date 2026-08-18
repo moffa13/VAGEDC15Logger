@@ -7,14 +7,18 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_executable(VAGEDC15Logger VAGEDC15Logger.cpp Transport/FTDITransport.cpp)
 
 if(WIN32)
-	target_sources(VAGEDC15Logger PRIVATE resource.rc)
+	#target_sources(VAGEDC15Logger PRIVATE resource.rc)
 	target_include_directories(VAGEDC15Logger PUBLIC ${CMAKE_SOURCE_DIR}/Third-Party/include/win32)
 	target_link_libraries(VAGEDC15Logger PUBLIC ${CMAKE_SOURCE_DIR}/Third-Party/lib/win32/ftd2xx.lib)
 else()
-	target_link_libraries(VAGEDC15Logger PRIVATE dl pthread)
+   	target_link_libraries(VAGEDC15Logger PRIVATE dl pthread)
 	target_include_directories(VAGEDC15Logger PUBLIC ${CMAKE_SOURCE_DIR}/Third-Party/include/linux)
 	target_link_libraries(VAGEDC15Logger PUBLIC ${CMAKE_SOURCE_DIR}/Third-Party/lib/linux/libftd2xx.a)
 endif()
+
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ./message_numbers.txt)
+file(READ ./message_numbers.txt CONTENT)
+file(WRITE ./message_numbers.h "inline constexpr char MESSAGE_NUMBERS_TXT_DATA[] = R\"RAW(${CONTENT})RAW\";\n")
 
 
 target_link_libraries(VAGEDC15Logger PRIVATE vagedc15loggercore)
