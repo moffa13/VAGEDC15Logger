@@ -4,8 +4,8 @@
 #include <chrono>
 
 struct KWP2000TimingParams {
-	unsigned P3;
-	unsigned P4;
+	unsigned P3 = 55;
+	unsigned P4 = 5;
 };
 
 class KWP2000 : public IKWP
@@ -22,8 +22,8 @@ public:
 	KWP2000Message readMessage();
 	void sendMessage(KWP2000Message& message);
 	virtual void disconnect() override;
-	static constexpr unsigned defaultP3 = 55;
-	static constexpr unsigned defaultP4 = 5;
+	static constexpr unsigned defaultP3 = 30;
+	static constexpr unsigned defaultP4 = 2;
 protected:
 	KWP2000Message sendReceive(KWP2000Message& message);
 private:

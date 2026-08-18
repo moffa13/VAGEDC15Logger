@@ -2,6 +2,7 @@
 #include "Protocol/ProtocolException.h"
 #include "Protocol/ConnectionGuard.h"
 #include "Logging/Logger.h"
+#include "Clock.h"
 #include <filesystem>
 #include <fstream>
 
@@ -151,6 +152,7 @@ std::vector<uint16_t> CustomKWP2000::readRamChunk(uint32_t startAddr, uint32_t s
 		}
 		
 		auto&& newChunk = readRam(currAddr, maxRead);
+		Clock::wait(3);
 		chunk.insert(chunk.end(), std::make_move_iterator(newChunk.begin()), std::make_move_iterator(newChunk.end()));
 		
 		currAddr += maxRead;

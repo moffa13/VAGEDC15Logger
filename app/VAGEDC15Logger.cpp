@@ -299,7 +299,7 @@ int main(int argc, char* argv[])
             }
             else if (cmd == "dump-ram") {
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
-                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi);
+                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi, timingParams);
                 CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
 
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
