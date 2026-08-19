@@ -64,8 +64,8 @@ void createMessageNumberIfNotExists() {
 
 
 void createMessageNumberIfNotExists() {
-    std::ofstream f{ CATALOG_FILENAME , std::ios::out | std::ios::trunc };
-    f.write(static_cast<const char*>(MESSAGE_NUMBERS_TXT_DATA), sizeof(MESSAGE_NUMBERS_TXT_DATA));
+    std::ofstream f{ CATALOG_FILENAME , std::ios::out | std::ios::trunc | std::ios::binary };
+    f.write(static_cast<const char*>(MESSAGE_NUMBERS_TXT_DATA), sizeof(MESSAGE_NUMBERS_TXT_DATA) - 1);
 }
 
 
