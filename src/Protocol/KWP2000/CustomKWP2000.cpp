@@ -81,6 +81,10 @@ std::vector<uint16_t> CustomKWP2000::readRam(uint32_t addr, size_t size)
 		throw std::invalid_argument{std::format("A maximum of {} bytes can be read per request", MAX_READ_RAM)};
 	}
 
+	if ((size % 2) != 0) {
+		throw std::invalid_argument{ std::format("The number of requested bytes should be even", MAX_READ_RAM) };
+	}
+
 	ConnectionGuard g{ _connected };
 
 	Logger::debug("Reading from 0x{:05X} to 0x{:05X}", addr, addr + size);

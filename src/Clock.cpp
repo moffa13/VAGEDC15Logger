@@ -10,3 +10,4 @@ void Clock::wait(int ms)
 	while (steady_clock::now() < start + microseconds(ms * 1000));
 
 }
+

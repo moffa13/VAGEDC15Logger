@@ -1,8 +1,73 @@
 #include "Diagnostics.h"
 #include "Protocol/ECUSession.h"
+#include "Protocol/ProtocolException.h"
+#include "Protocol/KWP2000/CustomKWP2000.h"
 #include "Logging/Logger.h"
 
+#include "Clock.h"
+
 #include <chrono>
+#include <memory>
+
+
+void Diagnostics::measureKWP2000KeepAliveTimeout()
+{
+
+    KWP2000TimingParams ppp{ 15, 2 };
+
+    // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
+    auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(_transport, ppp);
+    CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
+
+    ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(_transport), std::move(customKwp2000Ptr) };
+
+    kwpTransition.connectKWP2000();
+
+    int time0 = 0;
+    int time1 = 10000;
+    int act = time1/2;
+    auto dichotomic = [&](bool worked) {
+        if (worked) {
+            time0 = act;
+            act = act + ((time1 - act) / 2);
+        }
+        else {
+            time1 = act;
+            act = act - ((act - time0) / 2);
+        }
+    };
+    while (true) {
+
+
+
+        try {
+            Logger::debug("Testing {} ms of wait", act);
+            // For instance, try to read ram
+            customKWP2000.readRam(0xC000, 2);
+            Clock::wait(act);
+            customKWP2000.readRam(0xC000, 2);
+            
+
+            Logger::debug("Passed {} ms", act);
+            int temp = act;
+            dichotomic(true);
+            if (act == temp) {
+                Logger::info("Dichotomic search converges at {} ms", act);
+                break;
+            }
+
+        }
+        catch (const ProtocolException& e) {
+            Logger::debug("Failed {} ms", act);
+            kwpTransition.connectKWP2000();
+            Clock::wait(100);
+            dichotomic(false);
+        }
+
+    }
+    
+
+}
 
 void Diagnostics::measureKWP2000Throughput(int samples)
 {

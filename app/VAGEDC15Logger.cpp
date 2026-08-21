@@ -19,7 +19,7 @@
 #include "Logging/CSVLogger.h"
 #include "Clock.h"
 #include "message_numbers.h"
-
+#include "Diagnostics.h"
 #include <atomic>
 #include <signal.h>
 #include <vector>
@@ -121,6 +121,10 @@ int main(int argc, char* argv[])
 
             if (cmd == "log") {
 
+
+                /*Diagnostics d{ftdi};
+                d.measureKWP2000KeepAliveTimeout();*/
+
                 if (argc <= 3) {
                     Logger::error("You need to provide at least one variable to log!");
                     return 1;
@@ -215,19 +219,24 @@ int main(int argc, char* argv[])
 
                 
 
+                // Header
                 Logger::print(Utilities::alignRow(logVariablesStr, widths));
+
                 while (!shouldClose) {
 
                     try {
-
+                        std::chrono::time_point lastResponse = std::chrono::steady_clock::now();
                         const auto rawReponse = customKWP2000.customLogRead();
+                        auto responseTimeMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - lastResponse).count();
+                        auto responseFrequency = 1 / (static_cast<double>(responseTimeMs) / 1000);
+
                         // Formatted for the csv
                         const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, measurements);
                         csvLogger.writeElements(responseConvertedNoUnit);
 
                         // Formatted for console output
                         const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, measurements);
-                        Logger::overlay(Utilities::alignRow(responseHumanreadable, widths));
+                        Logger::overlay(std::format("{} sample rate: {:.1f} Hz", Utilities::alignRow(responseHumanreadable, widths), responseFrequency));
 
                     }
                     catch (const ProtocolException& e) {
@@ -235,9 +244,6 @@ int main(int argc, char* argv[])
                         csvLogger.warnConnectionLost();
                         Logger::error("A protocol error happened: {}", e.what());
                         Logger::info("Trying to reconnect...");
-                        // After a failure, wait the timeout of KWP2000
-                        Logger::debug("Waiting {} ms to let KWP2000 timeout", kwpTransition.kwp2000().getTimeout().count());
-                        Clock::wait(static_cast<int>(kwpTransition.kwp2000().getTimeout().count()));
                         kwpTransition.connectKWP2000();
                         customKWP2000.prepareLogVariables(logVariables);
                         Logger::print(Utilities::alignRow(logVariablesStr, widths));

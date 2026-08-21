@@ -108,7 +108,7 @@ KWP2000Message KWP2000::sendReceive(KWP2000Message& message) {
 		actTry++;
 	}
 
-	throw ProtocolException{"UnHandled protocol exception"};
+	throw ProtocolException{"Unhandled protocol exception"};
 
 }
 
@@ -125,7 +125,7 @@ void KWP2000::onWakeUp(uint16_t version)
 	_connected = true;
 	Logger::info("Connected to KWP2000 !");
 
-	Clock::wait(200);
+	Clock::wait(100);
 
 }
 

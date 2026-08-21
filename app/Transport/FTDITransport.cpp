@@ -1,5 +1,6 @@
 #include "FTDITransport.h"
 #include "Logging/Logger.h"
+#include "ftdi/ftd2xx.h"
 #include "Transport/TransportException.h"
 #include <format>
 #include <string>

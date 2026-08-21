@@ -21,11 +21,10 @@ public:
 	inline virtual std::chrono::milliseconds getTimeout() const override { return std::chrono::milliseconds(4000); }
 	KWP2000Message readMessage();
 	void sendMessage(KWP2000Message& message);
+	KWP2000Message sendReceive(KWP2000Message& message);
 	virtual void disconnect() override;
 	static constexpr unsigned defaultP3 = 30;
 	static constexpr unsigned defaultP4 = 2;
-protected:
-	KWP2000Message sendReceive(KWP2000Message& message);
 private:
 	virtual void onWakeUp(uint16_t version) override;
 	KWP2000TimingParams _timingParams;
