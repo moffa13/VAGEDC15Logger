@@ -82,7 +82,7 @@ std::vector<uint16_t> CustomKWP2000::readRam(uint32_t addr, size_t size)
 	}
 
 	if ((size % 2) != 0) {
-		throw std::invalid_argument{ std::format("The number of requested bytes should be even", MAX_READ_RAM) };
+		throw std::invalid_argument{ "The number of requested bytes should be even" };
 	}
 
 	ConnectionGuard g{ _connected };

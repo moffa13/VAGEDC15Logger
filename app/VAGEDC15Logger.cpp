@@ -91,8 +91,8 @@ int main(int argc, char* argv[])
         Config conf{ configPath, true };
 
         KWP2000TimingParams timingParams;
-        timingParams.P3 = conf.readKey<int>("p3", KWP2000::defaultP3);
-        timingParams.P4 = conf.readKey<int>("p4", KWP2000::defaultP4);
+        timingParams.P3 = conf.readKey<int>("p3", KWP2000TimingParams::defaultP3);
+        timingParams.P4 = conf.readKey<int>("p4", KWP2000TimingParams::defaultP4);
 
         if (argc > 1) {
             std::string cmd{ argv[1] };
@@ -221,8 +221,9 @@ int main(int argc, char* argv[])
 
                 // Header
                 Logger::print(Utilities::alignRow(logVariablesStr, widths));
+                bool shouldCloseError{ false };
 
-                while (!shouldClose) {
+                while (!shouldClose && !shouldCloseError) {
 
                     try {
                         std::chrono::time_point lastResponse = std::chrono::steady_clock::now();
@@ -240,22 +241,41 @@ int main(int argc, char* argv[])
 
                     }
                     catch (const ProtocolException& e) {
+
                         Logger::breakLine(2);
                         csvLogger.warnConnectionLost();
                         Logger::error("A protocol error happened: {}", e.what());
-                        Logger::info("Trying to reconnect...");
-                        kwpTransition.connectKWP2000();
-                        customKWP2000.prepareLogVariables(logVariables);
-                        Logger::print(Utilities::alignRow(logVariablesStr, widths));
+
+                        constexpr int retryMax{ 5 };
+                        int retryCount{ 0 };
+
+                        for (; retryCount < retryMax; ++retryCount) {
+                            try {
+                                Logger::info(std::format("Trying to reconnect ({}/{})...", retryCount + 1, retryMax));
+                                kwpTransition.connectKWP2000();
+                                customKWP2000.prepareLogVariables(logVariables);
+                                Logger::print(Utilities::alignRow(logVariablesStr, widths));
+                                break;
+                            }
+                            catch (const ProtocolException& e) {
+                                Logger::warning("Reconnecting failed.");
+                            }
+                        }
+                       
+                        if(retryCount >= retryMax)
+                            shouldCloseError = true;
                     }
                     catch (const std::exception&) {
                         Logger::breakLine(2);
                         throw;
                     }
                 }
-                Logger::breakLine(2);
-                Logger::info("User pressed CTRL+C, Exiting...");
 
+                if (shouldClose) {
+                    Logger::breakLine(2);
+                    Logger::info("User pressed CTRL+C, Exiting...");
+                }
+               
                 return 0;
 
             }
@@ -367,7 +387,3 @@ void printUsage() {
     Logger::print("  VAGEDC15Logger.exe log A6000001 --file test.csv dzmnmit anmWTF");
     Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
 }
-
-// TODO add log-ram
-// Make the program able to auto inject the custom handler in bin
-// Make a function that iterates multiple times ram to be sure to find free spaces
