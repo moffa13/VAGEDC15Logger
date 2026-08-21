@@ -113,11 +113,11 @@ void KWP1281::onWakeUp(uint16_t version)
 {
 
 	if (version != 1281) {
-		throw std::runtime_error{ std::format(
+		throw ProtocolException{ std::format(
 			"Expected KWP1281, ECU announced {}", version) };
 	}
 
-	Logger::info("Connected to KWP1281 !");
+	Logger::debug("Connected to KWP1281 !");
 
 }
 
@@ -135,13 +135,10 @@ KWP1281Block KWP1281::readBlock()
 	KWP1281Block result;
 
 	uint8_t len = readByteACK();
-	//Utilities::debugByte("Len", len);
 
 	result.counter = readByteACK();
-	//Utilities::debugByte("Counter", result.counter);
 
 	result.title = readByteACK();
-	//Utilities::debugByte("Title", result.title);
 		
 	for (uint8_t i{ 0 }; i < len - 3; ++i) {
 		result.data.push_back(readByteACK());

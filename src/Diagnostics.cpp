@@ -8,88 +8,135 @@
 
 #include <chrono>
 #include <memory>
+#include <tuple>
 
+template<typename Before, typename After, typename Reconnect>
+ThresholdResult Diagnostics::measureThreshold(int lo, int hi, Before&& before, After&& after, Reconnect&& reconnect, int confirmations)
+{
+    ThresholdResult res{ lo, hi, 0 };
+
+    auto attempt = [&](int waitMs) -> std::pair<bool, int> {
+        before();
+        const auto t0 = std::chrono::steady_clock::now();
+        Clock::wait(waitMs);
+        const auto elapsed = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+        after();
+        return { true, elapsed };
+    };
+
+    while (hi - lo > 1) {
+        const int mid = lo + (hi - lo) / 2;
+        bool ok = false;
+        int elapsed = 0;
+
+        // Try multiple times to be sure it fails
+        for (int i = 0; i < confirmations; ++i) {
+            try {
+                std::tie(ok, elapsed) = attempt(mid);
+                break;
+            }
+            catch (const ProtocolException& e) {
+                Logger::debug("{} ms: fail {} of {} ({})", mid, i + 1, confirmations, e.what());
+                reconnect();
+                ok = false;
+            }
+        }
+
+        if (ok) {
+            Logger::debug("{} ms OK (real wait: {} ms)", mid, elapsed);
+            lo = mid;
+            res.measuredMin = elapsed;
+        }
+        else {
+            Logger::debug("{} ms failed", mid);
+            hi = mid;
+        }
+    }
+
+    res.lastPassed = lo;
+    res.firstFailed = hi;
+    Logger::info("Threshold between {} and {} ms", lo, hi);
+    return res;
+}
+
+void Diagnostics::measureSwitchWindow()
+{
+   
+    KWP1281 k1281{ _transport };
+    KWP2000 k2000{ _transport };
+
+    auto before = [&]() {
+        _transport->setBaudRate(k1281.getBaudRate());
+        k1281.connect(0x01);
+        k1281.disconnect();
+    };
+
+    auto after = [&]() {
+        _transport->setBaudRate(k2000.getBaudRate());
+        k2000.wakeUp(0x01);
+        Clock::wait(k2000.getTimeout());
+    };
+
+    auto reconnect = [&]() {
+        Clock::wait(k2000.getTimeout());
+    };
+
+
+
+    measureThreshold(0, 5000, before, after, reconnect, 2);
+
+}
 
 void Diagnostics::measureKWP2000KeepAliveTimeout()
 {
 
-    KWP2000TimingParams ppp{ 15, 2 };
-
     // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
-    auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(_transport, ppp);
+    auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(_transport);
     CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
 
     ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(_transport), std::move(customKwp2000Ptr) };
 
     kwpTransition.connectKWP2000();
 
-    int time0 = 0;
-    int time1 = 10000;
-    int act = time1/2;
-    auto dichotomic = [&](bool worked) {
-        if (worked) {
-            time0 = act;
-            act = act + ((time1 - act) / 2);
-        }
-        else {
-            time1 = act;
-            act = act - ((act - time0) / 2);
-        }
-    };
-    while (true) {
+    auto action = [&]() {
+        customKWP2000.readRam(0xC000, 2);
+        };
 
+    auto reconnect = [&]() {
+        kwpTransition.connectKWP2000();
+        };
 
+    
 
-        try {
-            Logger::debug("Testing {} ms of wait", act);
-            // For instance, try to read ram
-            customKWP2000.readRam(0xC000, 2);
-            Clock::wait(act);
-            customKWP2000.readRam(0xC000, 2);
-            
-
-            Logger::debug("Passed {} ms", act);
-            int temp = act;
-            dichotomic(true);
-            if (act == temp) {
-                Logger::info("Dichotomic search converges at {} ms", act);
-                break;
-            }
-
-        }
-        catch (const ProtocolException& e) {
-            Logger::debug("Failed {} ms", act);
-            kwpTransition.connectKWP2000();
-            Clock::wait(100);
-            dichotomic(false);
-        }
-
-    }
+    measureThreshold(0, 10000, action, action, reconnect, 3);
     
 
 }
 
-void Diagnostics::measureKWP2000Throughput(int samples)
+void Diagnostics::measureKWP2000Throughput(int samples, int vars)
 {
 
-    ECUSession kwpTransition{ 0x01, _transport };
+    Logger::info("Testing rate with {} samples of {} vars", samples, vars);
 
+    auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(_transport);
+    CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
+
+    ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(_transport), std::move(customKwp2000Ptr) };
+    
     kwpTransition.connectKWP2000();
-    KWP2000Message send;
-    KWP2000Message recv;
-    send.format = 0x80;
-    send.sid = 0x28;
-    send.data = { 0x01, 0xC0, 0xC2, 0xC8, 0x20, 0xC8, 0x24, 0xC8, 0x26, 0xC8, 0x28, 0xC8, 0x2A, 0xC8, 0x2C, 0xC8, 0x2E, 0xC8, 0x30, 0xC8, 0x32 };
-    kwpTransition.kwp2000().sendMessage(send);
-    recv = kwpTransition.kwp2000().readMessage();
-    Logger::print(recv.toString());
-    send.data = { 0x02 };
 
+    std::vector<uint16_t> variables{};
+    variables.reserve(vars);
+
+    for (uint16_t i{ 0 }; i < vars; ++i) {
+        variables.push_back(0xC000 + i * 2);
+    }
+
+    customKWP2000.prepareLogVariables(variables);
+    
     auto now = std::chrono::steady_clock::now();
     for (int i{ 0 }; i < samples; ++i) {
-        kwpTransition.kwp2000().sendMessage(send);
-        recv = kwpTransition.kwp2000().readMessage();
-        Logger::print(recv.toString());
+        customKWP2000.customLogRead();
     }
     auto dur = std::chrono::steady_clock::now() - now;
     Logger::info("Time taken: {}", duration_cast<std::chrono::milliseconds>(dur));

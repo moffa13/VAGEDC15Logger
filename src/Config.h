@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Logging/Logger.h"
+
 #include <filesystem>
 #include <unordered_map>
 #include <format>
@@ -33,6 +35,9 @@ inline T Config::readKey(const std::string& name, T defaultV)
 	else if constexpr (std::is_same_v<T, bool>) {
 		serialized = defaultV ? "true" : "false";
 	}
+	else if constexpr (std::is_same_v<T, Logger::Level>) {
+		serialized = Logger::lvlToString(defaultV);
+	}
 	else {
 		serialized = std::format("{}", defaultV);
 	}
@@ -62,6 +67,9 @@ inline T Config::readKey(const std::string& name) const
 	}
 	else if constexpr (std::is_same_v<T, bool>) {
 		return val == "1" || val == "true" || val == "yes";
+	}
+	else if constexpr (std::is_same_v<T, Logger::Level>) {
+		return Logger::parseLogLevel(val);
 	}
 	else if constexpr (std::is_same_v<T, char>) {
 		if (val.size() != 1) {

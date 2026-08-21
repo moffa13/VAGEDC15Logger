@@ -46,33 +46,19 @@ extern "C" {
     }
 }
 
-/*
-// Windows way of embedding the message_numbers.txt file inside executable
-// was replaced by a header containing raw literal string
+/// <summary>
+/// Create the message_numbers.txt file extracted from the executable
+/// The file will be created only if it does not exist at the root
+/// </summary>
 void createMessageNumberIfNotExists() {
-    #ifdef _WIN32
-        if (std::filesystem::is_regular_file(CATALOG_FILENAME)) return;
-        HRSRC h = FindResourceA(nullptr, MAKEINTRESOURCEA(IDR_RCDATA1), RT_RCDATA);
-        if (!h) return;
-        HGLOBAL g = LoadResource(nullptr, h);
-        std::ofstream f{ CATALOG_FILENAME , std::ios::out | std::ios::trunc };
-        f.write(static_cast<const char*>(LockResource(g)), SizeofResource(nullptr, h));
-    #else
-        return;
-    #endif
-}*/
-
-
-void createMessageNumberIfNotExists() {
+    if (std::filesystem::is_regular_file(CATALOG_FILENAME)) return;
     std::ofstream f{ CATALOG_FILENAME , std::ios::out | std::ios::trunc | std::ios::binary };
     f.write(static_cast<const char*>(MESSAGE_NUMBERS_TXT_DATA), sizeof(MESSAGE_NUMBERS_TXT_DATA) - 1);
 }
 
-
-
 int main(int argc, char* argv[])
 {
-    createMessageNumberIfNotExists();
+    
     signal(SIGINT, sigINTHandler);
 
     Logger::print("----------- Welcome to VAGEDC15Logger -----------");
@@ -80,6 +66,8 @@ int main(int argc, char* argv[])
     Logger::breakLine(1);
 
     try {
+
+        createMessageNumberIfNotExists();
 
         std::filesystem::path configPath{ CONFIG_FILE };
 
@@ -90,6 +78,16 @@ int main(int argc, char* argv[])
 
         Config conf{ configPath, true };
 
+#ifdef NDEBUG
+        Logger::level = conf.readKey<Logger::Level>("log_level", Logger::Level::Info);
+#else
+        Logger::level = Logger::Level::Debug;
+#endif
+
+
+
+        // The timing params to use with the KWP2000 protocol,
+        // extracted from the config and from the default values in KWP2000TimingParams otherwise
         KWP2000TimingParams timingParams;
         timingParams.P3 = conf.readKey<int>("p3", KWP2000TimingParams::defaultP3);
         timingParams.P4 = conf.readKey<int>("p4", KWP2000TimingParams::defaultP4);
@@ -104,6 +102,7 @@ int main(int argc, char* argv[])
             std::vector<std::string> needInterface{ "log", "dump-ram"};
             std::shared_ptr<FTDITransport> ftdi;
 
+            // Make sure the interface is OK if needed
             if (Utilities::contains(needInterface, cmd)) {
 
                 if (argc >= 3) {
@@ -122,18 +121,19 @@ int main(int argc, char* argv[])
             if (cmd == "log") {
 
 
-                /*Diagnostics d{ftdi};
-                d.measureKWP2000KeepAliveTimeout();*/
+                /*Diagnostics d{ftdi}
+                d.measureKWP2000Throughput(50, 29);*/
+
 
                 if (argc <= 3) {
                     Logger::error("You need to provide at least one variable to log!");
                     return 1;
                 }
-                
+
                 std::string fileArg{ argv[3] };
                 std::string filename{};
                 size_t variablesStart = 3;
-                
+
                 if (fileArg == "--file") {
                     if (argc <= 5) {
                         Logger::error("--file requires a filename and at least one variable");
@@ -144,12 +144,11 @@ int main(int argc, char* argv[])
                 }
                 else {
                     Logger::warning("No file specified, the log won't be written!");
-                    Logger::breakLine(2);
                 }
 
 
 
-                CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator", ',')};
+                CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator", ',') };
 
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
 
@@ -158,15 +157,15 @@ int main(int argc, char* argv[])
 
                 // The variables named by the user
                 std::vector<std::string> logVariablesStr(argv + variablesStart, argv + argc);
-                
+
 
                 std::vector<const Measurement*> measurements;
                 std::vector<std::string> uniqueNames;
                 std::unordered_set<const Measurement*> seen;
-                std::vector<size_t> widths; 
+                std::vector<size_t> widths;
 
                 for (const auto& var : logVariablesStr) {
-    
+
                     // Try to get address early to inform user it does not exist
                     const auto& measurement = catalog.getFromName(var);
                     if (!seen.insert(&measurement).second) {
@@ -201,7 +200,24 @@ int main(int argc, char* argv[])
                 CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
 
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
-                kwpTransition.connectKWP2000();
+
+                {
+
+                    const int retryMax{ conf.readKey<int>("max_retry_first_connection", 2) };
+
+                    for (int retryCount{ 0 }; retryCount < retryMax + 1; ++retryCount) {
+                        try {
+                            if(retryCount > 0)
+                                Logger::info("Trying to reconnect ({}/{})...", retryCount, retryMax);
+                            kwpTransition.connectKWP2000();
+                            break;
+                        }
+                        catch (const ProtocolException&) {
+                            Logger::warning("Connection failed.");
+                        }
+                    }
+                }
+                
 
 
                 std::vector<uint16_t> logVariables;
@@ -223,13 +239,17 @@ int main(int argc, char* argv[])
                 Logger::print(Utilities::alignRow(logVariablesStr, widths));
                 bool shouldCloseError{ false };
 
+                auto lastResponse = std::chrono::steady_clock::now();
+
                 while (!shouldClose && !shouldCloseError) {
 
                     try {
-                        std::chrono::time_point lastResponse = std::chrono::steady_clock::now();
+                        
                         const auto rawReponse = customKWP2000.customLogRead();
-                        auto responseTimeMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - lastResponse).count();
-                        auto responseFrequency = 1 / (static_cast<double>(responseTimeMs) / 1000);
+                        auto now = std::chrono::steady_clock::now();
+                        auto responseTimeUs = std::chrono::duration_cast<std::chrono::microseconds>(now - lastResponse).count();
+                        auto responseFrequency = responseTimeUs > 0 ? 1'000'000.0 / responseTimeUs : 0.0;
+                        lastResponse = now;
 
                         // Formatted for the csv
                         const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, measurements);
@@ -246,18 +266,18 @@ int main(int argc, char* argv[])
                         csvLogger.warnConnectionLost();
                         Logger::error("A protocol error happened: {}", e.what());
 
-                        constexpr int retryMax{ 5 };
+                        const int retryMax{ conf.readKey<int>("max_retry_lost_connection", 5)};
                         int retryCount{ 0 };
 
                         for (; retryCount < retryMax; ++retryCount) {
                             try {
-                                Logger::info(std::format("Trying to reconnect ({}/{})...", retryCount + 1, retryMax));
+                                Logger::info("Trying to reconnect ({}/{})...", retryCount + 1, retryMax);
                                 kwpTransition.connectKWP2000();
                                 customKWP2000.prepareLogVariables(logVariables);
                                 Logger::print(Utilities::alignRow(logVariablesStr, widths));
                                 break;
                             }
-                            catch (const ProtocolException& e) {
+                            catch (const ProtocolException&) {
                                 Logger::warning("Reconnecting failed.");
                             }
                         }
@@ -273,7 +293,7 @@ int main(int argc, char* argv[])
 
                 if (shouldClose) {
                     Logger::breakLine(2);
-                    Logger::info("User pressed CTRL+C, Exiting...");
+                    Logger::info("CTRL+C keystroke was pressed, Exiting...");
                 }
                
                 return 0;
@@ -338,7 +358,7 @@ int main(int argc, char* argv[])
 
                 ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
                 kwpTransition.connectKWP2000();
-                customKWP2000.dumpRamToFile("ramdumpcpp.bin", 0x0000, 0x10000);
+                customKWP2000.dumpRamToFile("EDC15_ram.bin", 0x0000, 0x10000);
 
                 Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
             }

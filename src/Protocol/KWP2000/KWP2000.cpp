@@ -103,7 +103,7 @@ KWP2000Message KWP2000::sendReceive(KWP2000Message& message) {
 		catch (ProtocolException const& e) {
 			if (!e.checksumRelated || actTry == maxTry) throw;
 			Logger::debug("Checksum error, message will be send again");
-			// resync ?
+			resync();
 		}
 		actTry++;
 	}
@@ -112,11 +112,17 @@ KWP2000Message KWP2000::sendReceive(KWP2000Message& message) {
 
 }
 
+void KWP2000::resync() {
+	_transport->emptyTXBuffer();
+	_transport->emptyRXBuffer();
+	Clock::wait(getTimeout() / 10);
+}
+
 void KWP2000::onWakeUp(uint16_t version)
 {
 	
 	if (version < 2000) {
-		throw std::runtime_error{ std::format(
+		throw ProtocolException{ std::format(
 			"Expected KWP >= 2000, ECU announced {}", version) };
 	}
 

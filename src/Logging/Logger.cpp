@@ -10,18 +10,6 @@ void Logger::print(std::string_view message)
 }
 
 
-void Logger::logByte(std::string_view name, uint8_t byte) {
-	trace("{}: 0x{:02X}", name, byte);
-}
-
-void Logger::logByte(uint8_t byte) {
-	trace("Byte value: 0x{:02X}", byte);
-}
-
-void Logger::logUInt16(uint16_t w) {
-	trace("Word value: 0x{:04X}", w);
-}
-
 void Logger::breakLine(int n) {
 
 	if (n <= 0)
@@ -30,6 +18,25 @@ void Logger::breakLine(int n) {
 	for (int i{ 0 }; i < n; ++i)
 		cout << '\n';
 
+}
+
+std::string_view Logger::lvlToString(Level l)
+{
+	switch (l) {
+		case Logger::Level::Debug:   return "debug";   break;
+		case Logger::Level::Warning: return "warning"; break;
+		case Logger::Level::Error:   return "error";   break;
+		case Logger::Level::Trace:   return "trace";   break;
+	}
+	return "info";
+}
+
+Logger::Level Logger::parseLogLevel(std::string_view s) {
+	if (s == "debug")   return Logger::Level::Debug;
+	if (s == "warning") return Logger::Level::Warning;
+	if (s == "error")   return Logger::Level::Error;
+	if (s == "trace")   return Logger::Level::Trace;
+	return Logger::Level::Info;
 }
 
 void Logger::logLevel(Level l, std::string_view message)

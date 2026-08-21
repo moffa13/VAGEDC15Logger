@@ -172,9 +172,9 @@ void FTDITransport::setFlowControl(uint16_t usFlowControl, uint8_t uXonChar, uin
 	}
 	FT_STATUS status = FT_SetFlowControl(
 		_handle,
-		FT_FLOW_NONE,
-		0,
-		0
+		usFlowControl,
+		uXonChar,
+		uXoffChar
 	);
 
 	check(status, "FT_SetFlowControl");
@@ -284,5 +284,12 @@ void FTDITransport::emptyRXBuffer()
 {
 	ensureOpen();
 	FT_STATUS status = FT_Purge(_handle, FT_PURGE_RX);
+	check(status, "FT_Purge");
+}
+
+void FTDITransport::emptyTXBuffer()
+{
+	ensureOpen();
+	FT_STATUS status = FT_Purge(_handle, FT_PURGE_TX);
 	check(status, "FT_Purge");
 }

@@ -13,6 +13,9 @@ public:
 
 	enum class Level { Trace, Debug, Info, Warning, Error };
 
+	static std::string_view lvlToString(Level l);
+	static Level parseLogLevel(std::string_view s);
+
 	static inline Level level = Level::Debug;
 
 	template<typename... Args>
@@ -34,12 +37,6 @@ public:
 	static void logLevel(Level l, std::format_string<Args...> format, Args&&... args);
 
 	static void logLevel(Level l, std::string_view message);
-
-	static void logByte(std::string_view name, uint8_t byte);
-
-	static void logByte(uint8_t byte);
-
-	static void logUInt16(uint16_t w);
 
 	static void breakLine(int n);
 
@@ -67,6 +64,13 @@ private:
 		return "";
 	}
 
+};
+
+template<>
+struct std::formatter<Logger::Level> : std::formatter<std::string_view> {
+	auto format(Logger::Level lvl, auto& ctx) const {
+		return std::formatter<std::string_view>::format(Logger::lvlToString(lvl), ctx);
+	}
 };
 
 template<typename ...Args>
