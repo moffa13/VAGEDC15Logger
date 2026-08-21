@@ -80,6 +80,13 @@ void FTDITransport::printDevices()
 		FT_LIST_ALL | FT_OPEN_BY_SERIAL_NUMBER
 	);
 
+#ifndef _WIN32
+    // FT_INVALID_HANDLE if not sudo
+    if(status == 2){
+        throw TransportException{"FT_INVALID_HANDLE: On Linux, be sure to run as sudo"};
+    }
+#endif
+
 	check(status, "FT_ListDevices");
 
 	
@@ -98,6 +105,13 @@ bool FTDITransport::open() {
 		FT_OPEN_BY_SERIAL_NUMBER,
 		&_handle
 	);
+
+#ifndef _WIN32
+    // FT_DEVICE_NOT_FOUND if usbserial & ftdio_sio enabled
+    if(status == 3){
+        throw TransportException{"FT_DEVICE_NOT_FOUND: On Linux, be sure to unload the modules using the ftdi chip by trying sudo modprobe -r ftdi_sio"};
+    }
+#endif
 
 	check(status, "FT_OpenEx");
 
