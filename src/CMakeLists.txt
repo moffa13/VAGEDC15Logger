@@ -25,3 +25,6 @@ add_library(vagedc15loggercore STATIC
 )
 
 target_include_directories(vagedc15loggercore PUBLIC ./)
+if(WIN32)
+	target_link_libraries(vagedc15loggercore PUBLIC winmm)
+endif()
