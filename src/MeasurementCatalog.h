@@ -49,6 +49,8 @@ class MeasurementCatalog
 
 public:
     MeasurementCatalog(const std::filesystem::path& path);
+    MeasurementCatalog(std::istream& stream);
+    void loadCatalog(std::istream& stream);
     void associateECUSpecificBranching(std::map<uint16_t, uint16_t> const& association);
     std::string rawToPhysicalValue(uint16_t value, const Measurement* measurement);
     std::vector<std::string> rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements);
@@ -59,7 +61,7 @@ public:
 private:
     std::vector<Measurement> _items;
     std::map<std::string, size_t> _byName;
-    void loadCatalog(const std::filesystem::path& path);
+    
     void setConversionInfos(Measurement& measurement);
 	
 

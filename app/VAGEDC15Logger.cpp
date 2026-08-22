@@ -157,30 +157,43 @@ int main(int argc, char* argv[])
                 // The variables named by the user
                 std::vector<std::string> logVariablesStr(argv + variablesStart, argv + argc);
 
-
                 std::vector<const Measurement*> measurements;
-                std::vector<std::string> uniqueNames;
-                std::unordered_set<const Measurement*> seen;
                 std::vector<size_t> widths;
 
-                for (const auto& var : logVariablesStr) {
+                measurements.reserve(logVariablesStr.size());
+                widths.reserve(logVariablesStr.size());
 
-                    // Try to get address early to inform user it does not exist
-                    const auto& measurement = catalog.getFromName(var);
-                    if (!seen.insert(&measurement).second) {
-                        Logger::warning("Variable '{}' already requested, ignoring duplicate", var);
-                        continue;
+                {
+
+                    std::vector<std::string> uniqueNames;
+                    std::unordered_set<const Measurement*> seen;
+                    uniqueNames.reserve(logVariablesStr.size());
+                    seen.reserve(logVariablesStr.size());
+
+                    for (const auto& var : logVariablesStr) {
+
+                        // Try to get address early to inform user it does not exist
+                        const auto& measurement = catalog.getFromName(var);
+                        if (!seen.insert(&measurement).second) {
+                            Logger::warning("Variable '{}' already requested, ignoring duplicate", var);
+                            continue;
+                        }
+
+                        // Create a human readable value from a measurement, that will give e.g 1250rpm
+                        auto testMeasuremenHR = catalog.rawToPhysicalValue(9999, &measurement);
+                        // Create a vector containing the biggest size between the name and the HR value
+                        widths.push_back((std::max)({ var.size(), testMeasuremenHR.size(), size_t{8} }));
+
+
+                        measurements.push_back(&measurement);
+                        uniqueNames.push_back(var);
                     }
 
-                    // Create a human readable value from a measurement, that will give e.g 1250rpm
-                    auto testMeasuremenHR = catalog.rawToPhysicalValue(9999, &measurement);
-                    // Create a vector containing the biggest size between the name and the HR value
-                    widths.push_back((std::max)({ var.size(), testMeasuremenHR.size(), size_t{8} }));
 
+                    logVariablesStr = std::move(uniqueNames);
 
-                    measurements.push_back(&measurement);
-                    uniqueNames.push_back(var);
                 }
+
 
                 csvLogger.writeNames(logVariablesStr, measurements);
                 csvLogger.writeUnits(measurements);
@@ -192,7 +205,6 @@ int main(int argc, char* argv[])
                     Logger::warning("The log file already exists, appending to it.");
                 }
 
-                logVariablesStr = std::move(uniqueNames);
 
                 // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
                 auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi, timingParams);

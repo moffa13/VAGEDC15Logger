@@ -14,9 +14,18 @@
 /// number, a Bosch symbol name, a conversion routine name and a description.</param>
 MeasurementCatalog::MeasurementCatalog(const std::filesystem::path& path)
 {
+	if (!std::filesystem::is_regular_file(path)) {
+		throw std::runtime_error{ std::format("The message definition file does not exist at {} location or is not a file", weakly_canonical(path).string()) };
+	}
 
-	loadCatalog(path);
+	std::fstream catalogFile{ path, std::ios::in };
+	loadCatalog(catalogFile);
 
+}
+
+MeasurementCatalog::MeasurementCatalog(std::istream& stream)
+{
+	loadCatalog(stream);
 }
 
 /// <summary>
@@ -185,18 +194,14 @@ const Measurement& MeasurementCatalog::getFromName(std::string const& name) cons
 /// <exception cref="std::runtime_error">The path does not designate an existing regular file.</exception>
 /// <exception cref="std::invalid_argument">A line does not hold a well-formed hex message
 /// number at the expected offset.</exception>
-void MeasurementCatalog::loadCatalog(const std::filesystem::path& path)
+void MeasurementCatalog::loadCatalog(std::istream& stream)
 {
 
-	if (!std::filesystem::is_regular_file(path)) {
-		throw std::runtime_error{ std::format("The message definition file does not exist at {} location or is not a file", weakly_canonical(path).string()) };
-	}
-
-	std::fstream catalogFile{ path, std::ios::in};
+	
 
 	std::string line;
 	size_t lineN{ 1 };
-	while (std::getline(catalogFile, line)) {
+	while (std::getline(stream, line)) {
 
 		// Empty lines and commented lines
 		const auto trimmed = Utilities::trim(line);
@@ -284,7 +289,7 @@ void MeasurementCatalog::loadCatalog(const std::filesystem::path& path)
 					// Do not allow the alias to overwrite another measurement 
 					// Means same alias for 2 names
 					auto [it, inserted] = _byName.try_emplace(normalizedAlias, idx);
-					if (!inserted) {
+					if (!inserted && measurementRef.boschName != _items[it->second].boschName) {
 						throw std::invalid_argument{ std::format(
 							"Alias '{}' of '{}' collides with '{}' (line {})",
 							normalizedAlias, measurementRef.boschName, _items[it->second].boschName, lineN) };
