@@ -29,21 +29,42 @@ MeasurementCatalog::MeasurementCatalog(std::istream& stream)
 }
 
 /// <summary>
-/// Receives the ECU-specific map that maps each VAG message number to an ECU RAM address.
-/// Entries whose message number is absent from the map keep their default RAM variable
-/// and are reported through the logger.
+/// Receives the ECU-specific map that maps each VAG message number to an ECU RAM address,
+/// and resolves every catalog entry against it.
+///
+/// A single measurement may carry several VAG message numbers; they are all looked up, and
+/// all of them are expected to resolve to the same RAM address. If two numbers of the same
+/// measurement point to different addresses, the ECU binary contradicts the catalog and the
+/// function throws.
+///
+/// A measurement whose numbers are all absent from the map is not available on this ECU:
+/// its RAM variable is left empty and the entry is reported through the logger.
 /// </summary>
 /// <param name="association">The map that associates message->ramAddr</param>
+/// <exception cref="std::runtime_error">
+/// Two message numbers of the same measurement resolve to different RAM addresses.
+/// </exception>
 void MeasurementCatalog::associateECUSpecificBranching(std::map<uint16_t, uint16_t> const& association)
 {
 
 	for (auto& item : _items) {
-		auto assocRes = association.find(item.number);
-		if (assocRes != association.end()) {
-			item.ramVariable = assocRes->second;
+
+		for (auto number : item.numbers) {
+
+			auto assocRes = association.find(number);
+			if (assocRes != association.end()) {
+				// Found a second ID that points to a different variable in the ECU, throw
+				if (item.ramVariable && assocRes->second != *(item.ramVariable)) {
+					throw std::runtime_error{std::format("The message IDs of bosch name '{}' point to at least two different ram variables (0x{:04X}) and (0x{:04X})",
+											item.boschName, assocRes->second, *(item.ramVariable))};
+				}
+				item.ramVariable = assocRes->second;
+			}
 		}
-		else {
-			Logger::warning("A generic VAG message was not associated to any ram variable in the ECU");
+
+		
+		if(!item.ramVariable) {
+			Logger::warning("'{}' ({}) has no matching ram variable in this ECU", item.boschName, item.description);
 		}
 	}
 
@@ -197,8 +218,7 @@ const Measurement& MeasurementCatalog::getFromName(std::string const& name) cons
 void MeasurementCatalog::loadCatalog(std::istream& stream)
 {
 
-	
-
+	std::unordered_map<uint16_t, std::string> numberOwner;
 	std::string line;
 	size_t lineN{ 1 };
 	while (std::getline(stream, line)) {
@@ -221,7 +241,7 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 		Measurement measurement;
 		// The ram variable is not meant to be filled by this catalog, 
 		// see MeasurementCatalog::assocRamVToMsgNumber(std::map<uint16_t, uint16_t> const& association)
-		measurement.ramVariable = 0;
+		// measurement.ramVariable = 0xXXXX;
 
 		// If the bosch name has already been seen
 		// This is necessary because 
@@ -243,17 +263,11 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 
 			measurement.boschName = Utilities::trim(splitLine[1]);
 
-			uint16_t messageNumber{ 0 };
+			
 
-			const auto msgN = Utilities::trim(splitLine[0]);
+			
 
-			// read the hex part
-			auto [ptr, err] = std::from_chars(msgN.data() + 2, msgN.data() + msgN.size(), messageNumber, 16);
-			if (err != std::errc{} || ptr != msgN.data() + msgN.size()) {
-				throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
-			}
 
-			measurement.number = messageNumber;
 			measurement.description = Utilities::trim(splitLine[3]);
 
 			_items.push_back(std::move(measurement));
@@ -261,9 +275,31 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 
 		Measurement& measurementRef = _items[idx];
 
+		uint16_t messageNumber{ 0 };
+
+		const auto msgN = Utilities::trim(splitLine[0]);
+
+		// read the hex part
+		auto [ptr, err] = std::from_chars(msgN.data() + 2, msgN.data() + msgN.size(), messageNumber, 16);
+		if (err != std::errc{} || ptr != msgN.data() + msgN.size()) {
+			throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
+		}
+
+		measurementRef.numbers.insert(messageNumber);
+
+		{
+			// Make sure there is not two lines with the same number and different bosch name
+			auto [it, inserted] = numberOwner.try_emplace(messageNumber, measurementRef.boschName);
+			if (!inserted && it->second != measurementRef.boschName) {
+				throw std::runtime_error{ std::format(
+					"Message number 0x{:04X} is claimed by both '{}' and '{}'",
+					messageNumber, it->second, measurementRef.boschName) };
+			}
+		}
+
 		std::string conversion{ Utilities::trim(splitLine[2]) };
 
-		measurementRef.conversions.push_back(conversion);
+		measurementRef.conversions.insert(conversion);
 
 		setConversionInfos(measurementRef);
 
@@ -280,26 +316,34 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 				// Normalize the alias
 				const auto normalizedAlias = Utilities::normalize(Utilities::trim(alias));
 
+				if (normalizedAlias.empty()) {
+					throw std::invalid_argument{ std::format("Found empty alias or syntax error at line {}", lineN)};
+				}
+
 				// If the Measurement does not exist from a previous line e.g
 				// ... dzmNmit; xcdCARBN ... ; alias1 | alias2
 				// ... dzmNmit; xcdUMRN ... ; alias2
 				if (!Utilities::contains(measurementRef.aliases, normalizedAlias)) {
 					measurementRef.aliases.push_back(normalizedAlias);
 
-					// Do not allow the alias to overwrite another measurement 
-					// Means same alias for 2 names
-					auto [it, inserted] = _byName.try_emplace(normalizedAlias, idx);
-					if (!inserted && measurementRef.boschName != _items[it->second].boschName) {
-						throw std::invalid_argument{ std::format(
-							"Alias '{}' of '{}' collides with '{}' (line {})",
-							normalizedAlias, measurementRef.boschName, _items[it->second].boschName, lineN) };
+					{
+						// Do not allow the alias to overwrite another measurement 
+						// Means same alias for 2 names
+						auto [it, inserted] = _byName.try_emplace(normalizedAlias, idx);
+
+						// if there is already an entry with that alias AND it does not point to the same bosch name
+						if (!inserted && measurementRef.boschName != _items[it->second].boschName) {
+							throw std::invalid_argument{ std::format(
+								"Alias '{}' of '{}' collides with '{}' (line {})",
+								normalizedAlias, measurementRef.boschName, _items[it->second].boschName, lineN) };
+						}
 					}
+					
 				}
 			}
 		}
 		lineN++;
 	}
-
 }
 
 /// <summary>

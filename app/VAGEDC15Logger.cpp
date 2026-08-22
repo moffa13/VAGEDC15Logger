@@ -174,6 +174,12 @@ int main(int argc, char* argv[])
 
                         // Try to get address early to inform user it does not exist
                         const auto& measurement = catalog.getFromName(var);
+
+                        if (!measurement.ramVariable) {
+                            Logger::warning("The bosch name '{}', used using '{}' has no associated ram variable in the ECU", measurement.boschName, var);
+                            continue;
+                        }
+
                         if (!seen.insert(&measurement).second) {
                             Logger::warning("Variable '{}' already requested, ignoring duplicate", var);
                             continue;
@@ -234,8 +240,7 @@ int main(int argc, char* argv[])
                 std::vector<uint16_t> logVariables;
 
                 for (const auto measurement : measurements) {
-                    
-                    logVariables.push_back(measurement->ramVariable);
+                    logVariables.push_back(*(measurement->ramVariable));
                 }
 
                 customKWP2000.prepareLogVariables(logVariables);

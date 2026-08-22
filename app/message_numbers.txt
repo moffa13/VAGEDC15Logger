@@ -63,6 +63,7 @@
 0x0F0C ; mrmV_SOLHN ; xcdUMRV ; Road speed limiter - tracked speed setpoint
 0x0F0D ; mrmV_SOLEE ; xcdUMRV ; Road speed limiter - maximum speed
 0x0F0F ; anmHZA ; xcdUMRT ; Heating request
+0x0F10 ; dzmNmit ; xcdUMRN ; Engine speed
 0x0F11 ; dzmNSEG ; xcdUMRN ; Secondary engine speed
 0x0F1F ; zmmSINKsyn ; xcdUMR1 ; Sync status of engine speed signal processing
 0x0F2D ; armM_LBiT ; xcdUMRL ; Current air mass flow - actual value

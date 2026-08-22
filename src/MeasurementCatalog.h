@@ -7,6 +7,7 @@
 #include <string>
 #include <filesystem>
 #include <unordered_map>
+#include <unordered_set>
 #include <format>
 
 struct Conversion {
@@ -17,12 +18,12 @@ struct Conversion {
 };
 
 struct Measurement {
-    uint16_t ramVariable = 0x0000;          // 0xF94A 
-    uint16_t number = 0x0000;               // 0x000C
-    std::string boschName;                  // "dzmNmit"
-    std::vector<std::string> conversions;   // "xcdCARBN"
-    std::string description;                // "Drehzahl"
-    std::vector<std::string> aliases;       // {"RPM", "regime", "n"}
+    std::optional<uint16_t> ramVariable;         // 0xF94A 
+    std::unordered_set<uint16_t> numbers;        // {0x000C, 0x00...}
+    std::string boschName;                       // "dzmNmit"
+    std::unordered_set<std::string> conversions; // {"xcdCARBN", ...}
+    std::string description;                    // "Drehzahl"
+    std::vector<std::string> aliases;           // {"RPM", "regime", "n"}
     std::unordered_map<uint16_t, std::string> conversionTable;
     bool useFactorOffset = true;
     Conversion conversionInfo;
@@ -59,11 +60,8 @@ public:
     const std::vector<Measurement>& getCatalog() const;
     const Measurement& getFromName(std::string const& name) const;
 private:
+    void setConversionInfos(Measurement& measurement);
     std::vector<Measurement> _items;
     std::map<std::string, size_t> _byName;
-    
-    void setConversionInfos(Measurement& measurement);
-	
-
 };
 
