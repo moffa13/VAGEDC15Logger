@@ -1,10 +1,10 @@
 #pragma once
-#include "MeasurementCatalog.h"
+#include "EDC15/MeasurementCatalog.h"
 #include <filesystem>
 #include <fstream>
 #include <vector>
 #include <chrono>
-#include "Utilities.h"
+#include "Core/Utilities.h"
 
 class CSVLogger
 {

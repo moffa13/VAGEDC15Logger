@@ -1,9 +1,8 @@
 #include "KWP1281.h"
-#include "KWP1281.h"
-#include "Clock.h"
+#include "Core/Clock.h"
 #include "Logging/Logger.h"
-#include "KWP1281Block.h"
-#include "KWP1281ACKBlock.h"
+#include "Protocol/KWP1281/KWP1281Block.h"
+#include "Protocol/KWP1281/KWP1281ACKBlock.h"
 #include "Protocol/ProtocolException.h"
 #include "Protocol/ConnectionGuard.h"
 #include <format>

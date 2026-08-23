@@ -1,6 +1,6 @@
+#include "EDC15/MeasurementCatalog.h"
 #include "Logging/Logger.h"
-#include "MeasurementCatalog.h"
-#include "Utilities.h"
+#include "Core/Utilities.h"
 #include <format>
 #include <fstream>
 #include <map>
@@ -77,7 +77,7 @@ void MeasurementCatalog::associateECUSpecificBranching(std::map<uint16_t, uint16
 /// <param name="measurement">Descriptor supplying the scaling, decimal count and unit.
 /// Must not be null.</param>
 /// <returns>The physical value followed by its unit, e.g. "1250 rpm".</returns>
-std::string MeasurementCatalog::rawToPhysicalValue(uint16_t value, const Measurement* measurement)
+std::string MeasurementCatalog::rawToPhysicalValue(uint16_t value, const Measurement* measurement) const
 {
 	return std::format("{} {}", measurement->toPhysical(value), measurement->conversionInfo.unit);
 }
@@ -92,7 +92,7 @@ std::string MeasurementCatalog::rawToPhysicalValue(uint16_t value, const Measure
 /// <returns>The formatted values joined by ", ", or an empty string when no value is given.</returns>
 /// <exception cref="std::runtime_error">The two containers have different sizes,
 /// meaning the ECU reply did not match the request.</exception>
-std::vector<std::string> MeasurementCatalog::rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements)
+std::vector<std::string> MeasurementCatalog::rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements) const
 {
 
 	if (values.size() != measurements.size()) {
@@ -117,7 +117,7 @@ std::vector<std::string> MeasurementCatalog::rawToPhysicalValues(const std::vect
 /// <param name="measurements">Descriptors matching the values one-to-one. Must be the
 /// same size as <paramref name="values"/> and contain no null entry.</param>
 /// <returns>A vector containing all values represented by strings</returns>
-std::vector<std::string> MeasurementCatalog::rawToPhysicalValuesNoUnit(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements)
+std::vector<std::string> MeasurementCatalog::rawToPhysicalValuesNoUnit(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements) const
 {
 
 	if (values.size() != measurements.size()) {
@@ -133,52 +133,6 @@ std::vector<std::string> MeasurementCatalog::rawToPhysicalValuesNoUnit(const std
 	}
 
 	return res;
-}
-
-/// <summary>
-/// Reads the ECU-specific message-to-RAM mapping from disk. The file is line based and
-/// each line is expected to hold two 4-digit hex fields separated by one character,
-/// the message number then the RAM address.
-/// </summary>
-/// <param name="path">Path to the ECU-specific config file.</param>
-/// <returns>The message number to RAM address mapping, ready to be handed to
-/// assocRamVToMsgNumber. Later duplicates of a message number override earlier ones.</returns>
-/// <exception cref="std::runtime_error">The path does not designate an existing regular file.</exception>
-/// <exception cref="std::invalid_argument">A line does not hold two well-formed hex fields
-/// at the expected offsets.</exception>
-std::map<uint16_t, uint16_t> MeasurementCatalog::fileReadMsgToRamAssociation(const std::filesystem::path& path)
-{
-
-	if (!std::filesystem::is_regular_file(path)) {
-		throw std::runtime_error{ std::format("The ECU-specific config file does not exist at {} location or is not a file", weakly_canonical(path).string()) };
-	}
-
-	std::map<uint16_t, uint16_t> assoc;
-	std::fstream catalogFile{ path, std::ios::in };
-
-	std::string line;
-	while (std::getline(catalogFile, line)) {
-
-		uint16_t messageNumber{ 0 };
-		uint16_t ramAddr{ 0 };
-
-		// read the hex part (message number)
-		auto [ptr, err] = std::from_chars(line.data(), line.data() + 4, messageNumber, 16);
-		if (err != std::errc{} || ptr != line.data() + 4) {
-			throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
-		}
-
-		// read the hex part (message number)
-		auto [ptr2, err2] = std::from_chars(line.data() + 5, line.data() + 9, ramAddr, 16);
-		if (err2 != std::errc{} || ptr2 != line.data() + 9) {
-			throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
-		}
-
-		assoc[messageNumber] = ramAddr;
-
-	}
-
-	return assoc;
 }
 
 const std::vector<Measurement>& MeasurementCatalog::getCatalog() const

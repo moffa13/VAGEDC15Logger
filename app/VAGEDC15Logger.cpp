@@ -4,21 +4,22 @@
 #include <windows.h>
 #endif
 
-#include "Config.h"
+#include "Core/Config.h"
 #include "EDC15/EDC15File.h"
+#include "EDC15/ECUMessageMapping.h"
 #include "Logging/Logger.h"
 #include "Protocol/ProtocolException.h"
 #include "Transport/TransportException.h"
-#include "MeasurementCatalog.h"
+#include "EDC15/MeasurementCatalog.h"
 #include "Protocol/ECUSession.h"
 #include "Protocol/KWP1281/KWP1281.h"
 #include "Protocol/KWP2000/CustomKWP2000.h"
 #include "Transport/FTDITransport.h"
-#include "Utilities.h"
+#include "Core/Utilities.h"
 #include "Logging/CSVLogger.h"
-#include "Clock.h"
+#include "Core/Clock.h"
 #include "message_numbers.h"
-#include "Diagnostics.h"
+#include "Protocol/Diagnostics.h"
 #include <atomic>
 #include <signal.h>
 #include <vector>
@@ -151,7 +152,7 @@ int main(int argc, char* argv[])
 
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
 
-                auto assoc = catalog.fileReadMsgToRamAssociation(std::format("./{}", ECU_SPECIFIC_CONFIG_FILENAME));
+                auto assoc = ECUMessageMapping::read(ECU_SPECIFIC_CONFIG_FILENAME);
                 catalog.associateECUSpecificBranching(assoc);
 
                 // The variables named by the user
