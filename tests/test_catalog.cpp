@@ -11,7 +11,8 @@ namespace {
         "0x0005; anmWTF; xcdCARBT; Coolant temperature; coolant-temp\n"
         "0x000B; ldmP_Llin; xcdCARBD; Boost / intake manifold pressure - actual value; boost-value\n"
         "0x000C; dzmNmit; xcdCARBN; Engine speed; rpm | engine-speed\n"
-        "0x000D; fgmFGAKT; xcdCARBV; Current vehicle speed - actual value; vehicle-speed\n";
+        "0x000D; fgmFGAKT; xcdCARBV; Current vehicle speed - actual value; vehicle-speed\n"
+        "0x0F10; dzmNmit; xcdUMRN; Engine speed\n";
 
 } // namespace
 
@@ -27,6 +28,21 @@ TEST(CatalogTest, ParsesExpectedNumberOfEntries)
     MeasurementCatalog c{ in };
 
     EXPECT_EQ(c.getCatalog().size(), 5u);
+}
+
+TEST(CatalogTest, SameBoschNameOnlyOneFinalEntry)
+{
+    std::istringstream in{
+        "0x000C; dzmNmit; xcdCARBN; Engine speed\n"
+        "0x0F10; dzmNmit; xcdCARBN; Engine speed\n" // different number
+        "0x0F12; dzmNmit; xcdUMRN; Engine speed\n" // different conversion
+        "0x0F14; dzmNmit; xcdUMRN; Engine rpm\n" // Different description
+        "0x0F16; dzmNmit; xcdUMRN; Engine rpm; rpm|eng-speed\n" // Some aliases
+    };
+
+    MeasurementCatalog c{ in };
+
+    EXPECT_EQ(c.getCatalog().size(), 1u);
 }
 
 TEST(CatalogTest, BoschNameAndAliasesResolveToSameMeasurement)
@@ -61,12 +77,6 @@ TEST(CatalogTest, ParsesFieldsCorrectly)
     EXPECT_EQ(m.description, "Engine speed");
     EXPECT_EQ(m.aliases.size(), 2u);
 }
-
-
-// ---------------------------------------------------------------------------
-// Casse : la résolution est normalisée, les exemples du README utilisent
-// « dzmnmit » alors que le catalogue déclare « dzmNmit ».
-// ---------------------------------------------------------------------------
 
 TEST(CatalogTest, LookupIsCaseInsensitiveForBoschName)
 {
@@ -103,11 +113,6 @@ TEST(CatalogTest, AliasConflictIsDetectedRegardlessOfCase)
 }
 
 
-// ---------------------------------------------------------------------------
-// Espaces : « rpm | engine-speed » et « coolant-temp|mrmCLV » coexistent
-// dans le fichier livré — le trim doit gérer les deux.
-// ---------------------------------------------------------------------------
-
 TEST(CatalogTest, HandlesSpacesAroundAliasSeparator)
 {
     std::istringstream in{
@@ -132,12 +137,6 @@ TEST(CatalogTest, HandlesSpacesAroundFieldSeparator)
     EXPECT_EQ(c.getFromName("vehicle-speed").boschName, "fgmFGAKT");
 }
 
-
-// ---------------------------------------------------------------------------
-// Lookup d'un nom inconnu : le chemin qu'un utilisateur emprunte dès
-// la première faute de frappe en ligne de commande.
-// ---------------------------------------------------------------------------
-
 TEST(CatalogTest, UnknownNameThrows)
 {
     std::istringstream in{ kBaseCatalog };
@@ -153,12 +152,6 @@ TEST(CatalogTest, EmptyNameThrows)
 
     EXPECT_ANY_THROW(c.getFromName(""));
 }
-
-
-// ---------------------------------------------------------------------------
-// Entrées dégénérées : message_numbers.txt est éditable à la main,
-// documenté comme tel dans le README.
-// ---------------------------------------------------------------------------
 
 TEST(CatalogTest, EmptyStreamGivesEmptyCatalog)
 {
@@ -196,16 +189,13 @@ TEST(CatalogTest, CarriageReturnsAreStripped)
     EXPECT_EQ(&c.getFromName("rpm"), &c.getFromName("dzmNmit"));
 }
 
+TEST(CatalogTest, EmptyAliasSectionShouldWork)
+{
+    std::istringstream in{ "0x000C; dzmNmit; xcdCARBN; Engine speed;" };
+    MeasurementCatalog c{ in };
 
-// ---------------------------------------------------------------------------
-// Lignes malformées.
-//
-// ATTENTION : ces quatre tests encodent une DÉCISION DE CONCEPTION que
-// tu dois trancher — tolérer et ignorer, ou rejeter ? J'ai écrit la
-// version stricte (rejet). Inverse les assertions si tu préfères la
-// tolérance ; l'important est que le comportement soit choisi et figé,
-// pas subi.
-// ---------------------------------------------------------------------------
+    EXPECT_NO_THROW((MeasurementCatalog{ in }));
+}
 
 TEST(CatalogTest, MissingFieldsThrow)
 {
@@ -251,4 +241,50 @@ TEST(CatalogTest, AliasCannotBeEmpty)
     std::istringstream in{ "0x000C; dzmNmit; xcdCARBN; Engine speed; rpm||engine-speed\n" };
 
     EXPECT_ANY_THROW((MeasurementCatalog{ in }));
+}
+
+TEST(CatalogTest, AliasCannotBeEmpty2)
+{
+    std::istringstream in{ "0x000C; dzmNmit; xcdCARBN; Engine speed; rpm|\n" };
+
+    EXPECT_ANY_THROW((MeasurementCatalog{ in }));
+}
+
+TEST(CatalogTest, AliasCannotBeEmpty3)
+{
+    std::istringstream in{ "0x000C; dzmNmit; xcdCARBN; Engine speed;|\n" };
+
+    EXPECT_ANY_THROW((MeasurementCatalog{ in }));
+}
+
+TEST(CatalogTest, AssocShouldWork)
+{
+    std::istringstream in{ kBaseCatalog };
+    MeasurementCatalog c{ in };
+
+    std::map<uint16_t, uint16_t> assoc;
+    assoc.emplace(0x0004, 0xC06A);
+    assoc.emplace(0x0005, 0xC1AE);
+    assoc.emplace(0x000B, 0xC036);
+    assoc.emplace(0x000D, 0xC27E);
+    assoc.emplace(0x000C, 0xF94A);
+    assoc.emplace(0x0F10, 0xF94A); // C & F10 have same address, OK
+
+    EXPECT_NO_THROW(c.associateECUSpecificBranching(assoc));
+}
+
+TEST(CatalogTest, AssocSameBoschNameDifferentVariable)
+{
+    std::istringstream in{ kBaseCatalog };
+    MeasurementCatalog c{ in };
+
+    std::map<uint16_t, uint16_t> assoc;
+    assoc.emplace(0x0004, 0xC06A);
+    assoc.emplace(0x0005, 0xC1AE);
+    assoc.emplace(0x000B, 0xC036);
+    assoc.emplace(0x000D, 0xC27E);
+    assoc.emplace(0x000C, 0xF94A);
+    assoc.emplace(0x0F10, 0xF94C); // Different address
+
+    EXPECT_ANY_THROW(c.associateECUSpecificBranching(assoc));
 }

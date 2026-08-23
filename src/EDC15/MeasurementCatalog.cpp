@@ -261,7 +261,12 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 		// Handling aliases
 		// They are added in the map
 		// So for example _byName[rpm] works
-		if (splitLine.size() > 4) {
+		// Do not enter if alias section is empty, line should look like that
+		// "0x000C; dzmNmit; xcdCARBN; Engine speed;" with the ";" at the end
+		// Only empty aliases are not allowed, like
+		// "0x000C; dzmNmit; xcdCARBN; Engine speed;a|" or,
+		// "0x000C; dzmNmit; xcdCARBN; Engine speed; rpm||engine-speed"
+		if (splitLine.size() > 4 && !Utilities::trim(splitLine[4]).empty()) {
 
 			// Multiple aliases possible
 			const auto aliases = Utilities::split(splitLine[4], '|');
