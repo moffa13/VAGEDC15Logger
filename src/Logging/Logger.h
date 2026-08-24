@@ -11,7 +11,7 @@ public:
 	template<typename ...Args>
 	static void print(std::format_string<Args...> format, Args&&... args);
 
-	enum class Level { Trace, Debug, Info, Warning, Error };
+	enum class Level { Trace, Debug, Info, Warning, Error, None };
 
 	static std::string_view lvlToString(Level l);
 	static Level parseLogLevel(std::string_view s);

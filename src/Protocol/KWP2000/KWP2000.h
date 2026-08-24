@@ -25,6 +25,9 @@ public:
 	void sendMessage(KWP2000Message& message);
 	KWP2000Message sendReceive(KWP2000Message& message);
 	virtual void disconnect() override;
+	inline void setTimingParams(KWP2000TimingParams params) {
+		_timingParams = params;
+	}
 private:
 	virtual void onWakeUp(uint16_t version) override;
 	void resync();

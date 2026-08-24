@@ -1,26 +1,40 @@
 #pragma once
 #include "Transport/ITransport.h"
-
+#include "Logging/Logger.h"
+#include "Protocol/KWP2000/CustomKWP2000.h"
+#include "Protocol/ECUSession.h"
 #include <memory>
-
-struct ThresholdResult {
-    int lastPassed;      // plus grande attente qui a fonctionné
-    int firstFailed;     // plus petite qui a échoué
-    int measuredMin;     // ms réellement écoulées au dernier succès
-};
+#include <format>
 
 class Diagnostics {
 public:
-    Diagnostics(std::shared_ptr<ITransport> transport) : _transport(transport) {}
-
+    Diagnostics(std::shared_ptr<ITransport> transport);
+    ~Diagnostics();
     void measureKWP1281KeepAliveTimeout();
     void measureKWP2000KeepAliveTimeout();
     void measureSwitchWindow();
     void measureKWP2000Throughput(int samples, int vars);
-    void sweepP4(int from, int to);   
+    int measureKWP2000P3();
+    int measureKWP2000P4();  
 
 private:
-    std::shared_ptr<ITransport> _transport;
     template<typename Before, typename After, typename Reconnect>
-    ThresholdResult measureThreshold(int lo, int hi, Before&& before, After&& after, Reconnect&& reconnect, int confirmations);
+    int measureThreshold(int lo, int hi, int margin, bool findHighest, Before&& before, After&& after, Reconnect&& reconnect, int confirmations);
+    template<typename Action, typename ParamChange, typename Reconnect>
+    int measureP(int lo, int hi, int margin, bool findHighest, ParamChange&& paramChange, Action&& func, Reconnect&& reconnect, int confirmations);
+    template<typename ...Args>
+    void log(std::format_string<Args...> format, Args&&... args) const;
+    void log(std::string_view s) const;
+    ECUSession& session() { return _session; }
+    CustomKWP2000& custom() { return static_cast<CustomKWP2000&>(_session.kwp2000()); }
+    std::shared_ptr<ITransport> _transport;
+    ECUSession _session;
+    Logger::Level _oldLogLevel;
 };
+
+template<typename ...Args>
+void Diagnostics::log(std::format_string<Args...> format, Args&&... args) const {
+    Logger::level = Logger::Level::Debug;
+    Logger::info(format, std::forward<Args>(args)...);
+    Logger::level = Logger::Level::None;
+}

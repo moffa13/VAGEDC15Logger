@@ -14,7 +14,8 @@ public:
 	static std::string parseInitBlocks(const std::vector<KWP1281Block>& blocks);
 	void sendACKBlockKeepAlive();
 	inline virtual int getBaudRate() const override { return 9600; }
-	inline virtual std::chrono::milliseconds getTimeout() const override { return std::chrono::milliseconds(1000); }
+	// KWP1281 on edc15 stops answering at ~1135ms delay
+	inline virtual std::chrono::milliseconds getTimeout() const override { return std::chrono::milliseconds(1250); }
 private:
 	virtual void onWakeUp(uint16_t version) override;
 	uint8_t readByteACK();

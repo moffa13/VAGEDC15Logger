@@ -27,8 +27,9 @@ std::string_view Logger::lvlToString(Level l)
 		case Logger::Level::Warning: return "warning"; break;
 		case Logger::Level::Error:   return "error";   break;
 		case Logger::Level::Trace:   return "trace";   break;
+		case Logger::Level::Info:   return "info";   break;
 	}
-	return "info";
+	return "none";
 }
 
 Logger::Level Logger::parseLogLevel(std::string_view s) {
@@ -36,7 +37,8 @@ Logger::Level Logger::parseLogLevel(std::string_view s) {
 	if (s == "warning") return Logger::Level::Warning;
 	if (s == "error")   return Logger::Level::Error;
 	if (s == "trace")   return Logger::Level::Trace;
-	return Logger::Level::Info;
+	if (s == "info")   return Logger::Level::Info;
+	return Logger::Level::None;
 }
 
 void Logger::logLevel(Level l, std::string_view message)

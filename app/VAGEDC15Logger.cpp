@@ -99,7 +99,7 @@ int main(int argc, char* argv[])
                 return 0;
             }
 
-            std::vector<std::string> needInterface{ "log", "dump-ram"};
+            std::vector<std::string> needInterface{ "log", "dump-ram", "diag"};
             std::shared_ptr<FTDITransport> ftdi;
 
             // Make sure the interface is OK if needed
@@ -119,10 +119,6 @@ int main(int argc, char* argv[])
             }
 
             if (cmd == "log") {
-
-
-                /*Diagnostics d{ftdi}
-                d.measureKWP2000Throughput(50, 29);*/
 
 
                 if (argc <= 3) {
@@ -212,12 +208,8 @@ int main(int argc, char* argv[])
                     Logger::warning("The log file already exists, appending to it.");
                 }
 
-
-                // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
-                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi, timingParams);
-                CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
-
-                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
+                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::make_unique<CustomKWP2000>(ftdi) };
+                CustomKWP2000& customKWP2000 = static_cast<CustomKWP2000&>(kwpTransition.kwp2000());
 
                 {
 
@@ -369,15 +361,45 @@ int main(int argc, char* argv[])
                 return 1;                
             }
             else if (cmd == "dump-ram") {
-                // Create a unique pointer that represents the kwp2000 protocol that implements our custom SID
-                auto customKwp2000Ptr = std::make_unique<CustomKWP2000>(ftdi, timingParams);
-                CustomKWP2000& customKWP2000 = *customKwp2000Ptr;
-
-                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::move(customKwp2000Ptr) };
+                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::make_unique<CustomKWP2000>(ftdi) };
+                CustomKWP2000& customKWP2000 = static_cast<CustomKWP2000&>(kwpTransition.kwp2000());
                 kwpTransition.connectKWP2000();
                 customKWP2000.dumpRamToFile("EDC15_ram.bin", 0x0000, 0x10000);
 
                 Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
+            }
+            else if (cmd == "diag") {
+
+                bool shouldSave{ false };
+
+                if (argc == 4 && std::string{ argv[3] } == "--save") {
+                    shouldSave = true;
+                }
+                else if (argc != 3) {
+                    printUsage();
+                    return 1;
+                }
+
+                int p3, p4{ 0 };
+
+                {
+                    Diagnostics d{ ftdi };
+                    p3 = d.measureKWP2000P3();
+                    p4 = d.measureKWP2000P4();
+                }
+                
+
+                // VAGEDC15Logger.exe diag <interface> --save
+
+                if (shouldSave) {
+                    conf.saveKey<int>("p3", p3);
+                    conf.saveKey<int>("p4", p4);
+                    Logger::info("Successfully saved P3 and P4 into the config file");
+                }
+                else {
+                    Logger::info("Successfully determined P3 and P4 timings");
+                }
+
             }
  
         }
@@ -414,6 +436,7 @@ void printUsage() {
     Logger::print("  list-pid [alias-only]                           List all usable pids with their descriptions");
     Logger::print("  log <serial> [--file <file>] [variable...]      Log variables");
     Logger::print("  write-ecu-config <binary-file>                  Write ecu-specific config");
+    Logger::print("  diag [--save]                                   Find the best P3, P4 values (--save to save into config file)");
     Logger::breakLine(1);
     Logger::print("Examples:");
     Logger::print("  VAGEDC15Logger.exe list");
@@ -423,4 +446,6 @@ void printUsage() {
     Logger::print("  VAGEDC15Logger.exe log A6000001 rpm coolant-temp");
     Logger::print("  VAGEDC15Logger.exe log A6000001 --file test.csv dzmnmit anmWTF");
     Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
+    Logger::print("  VAGEDC15Logger.exe diag A6000001");
+    Logger::print("  VAGEDC15Logger.exe diag A6000001 --save");
 }
