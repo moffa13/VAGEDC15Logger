@@ -5,6 +5,7 @@
 #include "Protocol/KWP1281/KWP1281ACKBlock.h"
 #include "Protocol/ProtocolException.h"
 #include "Protocol/ConnectionGuard.h"
+#include "Protocol/KWP1281/KWP1281DTCBlock.h"
 #include <format>
 
 
@@ -43,7 +44,7 @@ void KWP1281::disconnect()
 		return;
 	}
 	KWP1281Block endBlock;
-	endBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitle::END_OF_COMMUNICATION);
+	endBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::END_OF_COMMUNICATION);
 	sendBlock(endBlock);
 	_connected = false;
 }
@@ -52,28 +53,70 @@ std::string KWP1281::requestECUID() {
 	ConnectionGuard g{ _connected };
 
 	KWP1281Block ecuIDBlock;
-	ecuIDBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitle::ECU_ID);
+	ecuIDBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::ECU_ID);
 	sendBlock(ecuIDBlock);
 	auto response = readBlocks();
 
 	g.commit();
+	
 	return parseInitBlocks(response);
+
+}
+
+std::vector<DTC> KWP1281::clearDTC() {
+	ConnectionGuard g{ _connected };
+
+	KWP1281Block dtcClearBlock;
+	dtcClearBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::CLEAR_DTC);
+	sendBlock(dtcClearBlock);
+	auto response = readBlocks();
+
+	g.commit();
+	KWP1281DTCBlock allDTCs = static_cast<KWP1281DTCBlock>(concatenateMultipleBlocks(response));
+	return allDTCs.getDTCs();
+}
+
+std::vector<DTC> KWP1281::requestDTC() {
+	ConnectionGuard g{ _connected };
+
+	KWP1281Block dtcRequestBlock;
+	dtcRequestBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::DTC);
+	sendBlock(dtcRequestBlock);
+	auto response = readBlocks();
+
+	g.commit();
+
+
+	KWP1281DTCBlock allDTCs = static_cast<KWP1281DTCBlock>(concatenateMultipleBlocks(response));
+	return allDTCs.getDTCs();
 }
 
 std::string KWP1281::parseInitBlocks(const std::vector<KWP1281Block>& blocks)
 {
 
-	std::string ecuIDStr{};
+	KWP1281Block id = concatenateMultipleBlocks(blocks);
+	return std::string{ id.data.begin(), id.data.end() };
+}
+
+KWP1281Block KWP1281::concatenateMultipleBlocks(const std::vector<KWP1281Block>& blocks)
+{
+
+	if (blocks.size() == 0) throw std::runtime_error{"Block list is empty"};
+	if (blocks.size() == 1) return blocks[0];
+
+	KWP1281Block finalBlock;
+
+	uint8_t title = blocks[0].title;
 
 	for (const auto& block : blocks) {
-		if (block.title != static_cast<uint8_t>(KWP1281Block::BlockTitle::ASCII)) {
-			throw std::logic_error{ std::format("Not an init block (ascii type) provided, got 0x{:X}", block.title) };
+		if (block.title != title) {
+			throw std::logic_error{ std::format("Block of type {} was expecting but got {}", title, block.title) };
 		}
-		ecuIDStr.insert(ecuIDStr.end(), block.data.begin(), block.data.end());
+		finalBlock.data.insert(finalBlock.data.end(), block.data.begin(), block.data.end());
 	}
-	
 
-	return ecuIDStr;
+
+	return finalBlock;
 }
 
 void KWP1281::sendBlock(KWP1281Block& block)
@@ -85,7 +128,7 @@ void KWP1281::sendBlock(KWP1281Block& block)
 	auto bytes = block.serialize(false);
 
 	for (auto byte : bytes) {
-		sendByteACK(byte);
+		sendByteReadComplement(byte);
 	}
 
 	writeByte(0x03);
@@ -100,7 +143,7 @@ void KWP1281::sendACKBlockKeepAlive()
 	sendACKBlock();
 	const auto response = readBlock();
 
-	if (response.title != static_cast<uint8_t>(KWP1281Block::BlockTitle::ACK)) {
+	if (response.title != static_cast<uint8_t>(KWP1281Block::BlockTitleCommon::ACK)) {
 		throw ProtocolException{ std::format(
 			"Keep-alive: expected ACK (0x09), got 0x{:X}", response.title) };
 	}
@@ -133,14 +176,14 @@ KWP1281Block KWP1281::readBlock()
 
 	KWP1281Block result;
 
-	uint8_t len = readByteACK();
+	uint8_t len = readByteSendComplement();
 
-	result.counter = readByteACK();
+	result.counter = readByteSendComplement();
 
-	result.title = readByteACK();
+	result.title = readByteSendComplement();
 		
 	for (uint8_t i{ 0 }; i < len - 3; ++i) {
-		result.data.push_back(readByteACK());
+		result.data.push_back(readByteSendComplement());
 	}
 
 	uint8_t end = readByte();
@@ -163,8 +206,8 @@ std::vector<KWP1281Block> KWP1281::readBlocks()
 
 		auto block = readBlock();
 		
-		if (	block.title == static_cast<uint8_t>(KWP1281Block::BlockTitle::ACK)
-			||	block.title == static_cast<uint8_t>(KWP1281Block::BlockTitle::NAK)
+		if (	block.title == static_cast<uint8_t>(KWP1281Block::BlockTitleCommon::ACK)
+			||	block.title == static_cast<uint8_t>(KWP1281Block::BlockTitleResp::NAK)
 		) {
 			break;
 		}
@@ -181,23 +224,18 @@ std::vector<KWP1281Block> KWP1281::readBlocks()
 }
 
 
-uint8_t KWP1281::readByteACK()
+uint8_t KWP1281::readByteSendComplement()
 {
-
-	uint8_t readByte;
-	_transport->read(&readByte, 1);
-	sendComplement(readByte);
-	return readByte;
-
+	uint8_t read = readByte();
+	sendComplement(read);
+	return read;
 }
 
 
-void KWP1281::sendByteACK(uint8_t byte)
+void KWP1281::sendByteReadComplement(uint8_t byte)
 {
-
 	writeByte(byte);
-	readACK(byte);
-
+	readComplement(byte);
 }
 
 

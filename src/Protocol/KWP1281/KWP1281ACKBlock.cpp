@@ -3,6 +3,6 @@
 KWP1281ACKBlock::KWP1281ACKBlock()
 {
 
-	title = static_cast<uint8_t>(BlockTitle::ACK);
+	title = static_cast<uint8_t>(BlockTitleCommon::ACK);
 
 }

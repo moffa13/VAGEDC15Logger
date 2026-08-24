@@ -8,12 +8,21 @@ class KWP1281Block
 {
 public:
 
-    enum class BlockTitle : uint8_t {
+    enum class BlockTitleReq : uint8_t {
         ECU_ID = 0x00,
+        CLEAR_DTC = 0x05,
         END_OF_COMMUNICATION = 0x06,
-        ACK = 0x09,
+        DTC = 0x07
+    };
+
+    enum class BlockTitleResp : uint8_t {
         NAK = 0x0A,
-        ASCII = 0xF6
+        ASCII = 0xF6,
+        DTC = 0xFC
+    };
+
+    enum class BlockTitleCommon : uint8_t {
+        ACK = 0x09
     };
 
     uint8_t counter = 0;

@@ -99,7 +99,7 @@ int main(int argc, char* argv[])
                 return 0;
             }
 
-            std::vector<std::string> needInterface{ "log", "dump-ram", "diag"};
+            std::vector<std::string> needInterface{ "log", "dump-ram", "diag", "find-dtc", "clear-dtc"};
             std::shared_ptr<FTDITransport> ftdi;
 
             // Make sure the interface is OK if needed
@@ -401,6 +401,46 @@ int main(int argc, char* argv[])
                 }
 
             }
+            else if (cmd == "find-dtc") {
+
+                // VAGEDC15Logger.exe find-dtc <interface>
+
+                if (argc != 3) {
+                    printUsage();
+                    return 1;
+                }
+
+                ECUSession kwpTransitionT{ 0x01, ftdi };
+                kwpTransitionT.connectKWP1281();
+
+                auto dtcs = kwpTransitionT.kwp1281().requestDTC();
+
+                Logger::print(DTCListToString(dtcs));
+                
+            }
+            else if (cmd == "clear-dtc") {
+
+                // VAGEDC15Logger.exe find-dtc <interface>
+
+                if (argc != 3) {
+                    printUsage();
+                    return 1;
+                }
+
+                // Writing EEPROM probably triggers normal read timeout
+                ftdi->setTimeouts(2000, 500);
+
+                ECUSession kwpTransitionT{ 0x01, ftdi };
+                kwpTransitionT.connectKWP1281();
+
+                auto dtcs = kwpTransitionT.kwp1281().clearDTC();
+                
+                Logger::info("Successfully cleared all error codes");
+
+                Logger::info("Remaining codes: ");
+
+                Logger::print(DTCListToString(dtcs));
+            }
  
         }
         else {
@@ -432,11 +472,14 @@ void printUsage() {
     Logger::print("Usage: VAGEDC15Logger.exe <command> [options]");
     Logger::breakLine(1);
     Logger::print("Commands:");
-    Logger::print("  list                                            List all connected FTDI interfaces");
-    Logger::print("  list-pid [alias-only]                           List all usable pids with their descriptions");
-    Logger::print("  log <serial> [--file <file>] [variable...]      Log variables");
-    Logger::print("  write-ecu-config <binary-file>                  Write ecu-specific config");
-    Logger::print("  diag [--save]                                   Find the best P3, P4 values (--save to save into config file)");
+    Logger::print("  list                                                            List all connected FTDI interfaces");
+    Logger::print("  list-pid         [alias-only]                                   List all usable pids with their descriptions");
+    Logger::print("  log              <serial>       [--file <file>] [variable...]   Log variables");
+    Logger::print("  find-dtc         <serial>                                       Find ECU DTCs");
+    Logger::print("  clear-dtc        <serial>                                       Clear ECU DTCs and show remaining ones");
+    Logger::print("  diag             <serial>       [--save]                        Find the best P3, P4 values (--save to save into config file)");
+    Logger::print("  write-ecu-config <binary-file>                                  Write ecu-specific config");
+
     Logger::breakLine(1);
     Logger::print("Examples:");
     Logger::print("  VAGEDC15Logger.exe list");
@@ -445,7 +488,9 @@ void printUsage() {
     Logger::print("  VAGEDC15Logger.exe log A6000001 dzmnmit anmWTF");
     Logger::print("  VAGEDC15Logger.exe log A6000001 rpm coolant-temp");
     Logger::print("  VAGEDC15Logger.exe log A6000001 --file test.csv dzmnmit anmWTF");
-    Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
+    Logger::print("  VAGEDC15Logger.exe find-dtc A6000001");
+    Logger::print("  VAGEDC15Logger.exe clear-dtc A6000001");
     Logger::print("  VAGEDC15Logger.exe diag A6000001");
     Logger::print("  VAGEDC15Logger.exe diag A6000001 --save");
+    Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
 }

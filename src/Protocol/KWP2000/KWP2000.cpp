@@ -126,7 +126,7 @@ void KWP2000::onWakeUp(uint16_t version)
 			"Expected KWP >= 2000, ECU announced {}", version) };
 	}
 
-	readACK(Protocol::Utilities::matchParity(_controllerAddress, _parityEven));
+	readComplement(Protocol::Utilities::matchParity(_controllerAddress, _parityEven));
 
 	_connected = true;
 	Logger::info("Connected to KWP2000 !");

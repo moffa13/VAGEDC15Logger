@@ -3,19 +3,27 @@
 #include "Protocol/ProtocolException.h"
 #include "Protocol/KWP2000/CustomKWP2000.h"
 #include "Logging/Logger.h"
-
 #include "Core/Clock.h"
 
 #include <chrono>
 #include <memory>
-#include <tuple>
+#include <vector>
+#include <string_view>
+#include <cstdint>
+#include <utility>
 
 
-Diagnostics::Diagnostics(std::shared_ptr<ITransport> transport) : _transport(std::move(transport)),
-_session{0x01, std::make_unique<KWP1281>(_transport), std::make_unique<CustomKWP2000>(_transport) }
+
+Diagnostics::Diagnostics(std::shared_ptr<ITransport> transport) : 
+    _transport(std::move(transport)), 
+    _oldLogLevel(Logger::level),
+    _session{
+        0x01,
+        std::make_unique<KWP1281>(_transport), 
+        std::make_unique<CustomKWP2000>(_transport) 
+    }
 {
 
-    _oldLogLevel = Logger::level;
     Logger::level = Logger::Level::None;
 
 }

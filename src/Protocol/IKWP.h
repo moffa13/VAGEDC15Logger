@@ -24,7 +24,7 @@ protected:
 	uint8_t readByte();
 	std::vector<uint8_t> readBytes(size_t n);
 	void init5baud(uint8_t byte, bool parityEven = false);
-	void readACK(uint8_t byte);
+	void readComplement(uint8_t byte);
 	void sendComplement(uint8_t byte);
 	virtual void onWakeUp(uint16_t version) = 0;
 	uint8_t _controllerAddress{ 1 };

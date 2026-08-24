@@ -52,15 +52,13 @@ ITransport& IKWP::getTransport()
 	return *_transport;
 }
 
-void IKWP::readACK(uint8_t byte) {
+void IKWP::readComplement(uint8_t byte) {
 
+	uint8_t read = readByte();
+	uint8_t shouldReadBack = static_cast<uint8_t>(~byte);
 
-	uint8_t readByte;
-	byte = static_cast<uint8_t>(~byte);
-
-	_transport->read(&readByte, 1);
-	if (readByte != byte) {
-		throw ProtocolException{ std::format("Complement read Failed, received 0x{:X} instead of 0x{:X}", readByte, byte) };
+	if (read != shouldReadBack) {
+		throw ProtocolException{ std::format("Complement read Failed, received 0x{:X} instead of 0x{:X}", read, shouldReadBack) };
 	}
 }
 
@@ -80,7 +78,9 @@ uint8_t IKWP::readByte()
 {
 
 	uint8_t readByte;
-	_transport->read(&readByte, 1);
+	if (_transport->read(&readByte, 1) != 1) {
+		throw ProtocolException{ "KWP read timeout" };
+	}
 	updateLastActivity();
 	return readByte;
 

@@ -20,6 +20,7 @@ public:
     void setFlowControl(uint16_t usFlowControl, uint8_t uXonChar, uint8_t uXoffChar);
     void setLatencyTimer(uint8_t latency);
     virtual void setParity(Parity parity) override;
+    void setTimeouts(uint32_t readTimeout, uint32_t writeTimeout);
     virtual void setDtr(bool on);
     virtual void setRts(bool on);
 private:
@@ -27,7 +28,6 @@ private:
     std::string _serialno;
     int _baudRate;
     virtual void setBreak(bool on) override;
-    void setTimeouts(uint32_t readTimeout, uint32_t writeTimeout);
     virtual void emptyRXBuffer() override;
     virtual void emptyTXBuffer() override;
 
