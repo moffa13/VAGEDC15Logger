@@ -7,6 +7,7 @@
 #include "Protocol/ConnectionGuard.h"
 #include "Protocol/KWP1281/KWP1281DTCBlock.h"
 #include <format>
+#include <optional>
 
 
 KWP1281::KWP1281(std::shared_ptr<ITransport> transport)
@@ -72,7 +73,7 @@ std::vector<DTC> KWP1281::clearDTC() {
 	auto response = readBlocks();
 
 	g.commit();
-	KWP1281DTCBlock allDTCs = static_cast<KWP1281DTCBlock>(concatenateMultipleBlocks(response));
+	KWP1281DTCBlock allDTCs = static_cast<KWP1281DTCBlock>(concatenateMultipleBlocks(response, KWP1281Block::BlockTitleResp::DTC));
 	return allDTCs.getDTCs();
 }
 
@@ -87,34 +88,38 @@ std::vector<DTC> KWP1281::requestDTC() {
 	g.commit();
 
 
-	KWP1281DTCBlock allDTCs = static_cast<KWP1281DTCBlock>(concatenateMultipleBlocks(response));
+	KWP1281DTCBlock allDTCs = static_cast<KWP1281DTCBlock>(concatenateMultipleBlocks(response, KWP1281Block::BlockTitleResp::DTC));
 	return allDTCs.getDTCs();
 }
 
 std::string KWP1281::parseInitBlocks(const std::vector<KWP1281Block>& blocks)
 {
 
-	KWP1281Block id = concatenateMultipleBlocks(blocks);
+	KWP1281Block id = concatenateMultipleBlocks(blocks, KWP1281Block::BlockTitleResp::ASCII);
 	return std::string{ id.data.begin(), id.data.end() };
 }
 
-KWP1281Block KWP1281::concatenateMultipleBlocks(const std::vector<KWP1281Block>& blocks)
+KWP1281Block KWP1281::concatenateMultipleBlocks(const std::vector<KWP1281Block>& blocks, std::optional<KWP1281Block::BlockTitleResp> expectedType)
 {
+	if (blocks.empty()) throw std::runtime_error{ "Block list is empty" };
 
-	if (blocks.size() == 0) throw std::runtime_error{"Block list is empty"};
-	if (blocks.size() == 1) return blocks[0];
+	const uint8_t title = expectedType ? static_cast<uint8_t>(*expectedType) : blocks[0].title;
 
 	KWP1281Block finalBlock;
+	finalBlock.title = title;
 
-	uint8_t title = blocks[0].title;
-
-	for (const auto& block : blocks) {
-		if (block.title != title) {
-			throw std::logic_error{ std::format("Block of type {} was expecting but got {}", title, block.title) };
-		}
-		finalBlock.data.insert(finalBlock.data.end(), block.data.begin(), block.data.end());
+	size_t total = 0;
+	for (const auto& b : blocks) {
+		total += b.data.size();
 	}
+	finalBlock.data.reserve(total);
 
+	for (size_t i = 0; i < blocks.size(); ++i) {
+		if (blocks[i].title != title) {
+			throw std::logic_error{ std::format("Block #{}: expected title 0x{:02X}, got 0x{:02X}", i, title, blocks[i].title) };
+		}
+		finalBlock.data.insert(finalBlock.data.end(), blocks[i].data.begin(), blocks[i].data.end());
+	}
 
 	return finalBlock;
 }
