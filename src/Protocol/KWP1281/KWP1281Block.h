@@ -30,4 +30,10 @@ public:
     std::vector<uint8_t> data;
 
     std::vector<uint8_t> serialize(bool addEndByte = false) const;
+
+    static KWP1281Block makeACKBlock();
+    static KWP1281Block makeDTCRequestBlock();
+    static KWP1281Block makeDTCClearBlock();
+    static KWP1281Block makeECUIDBlock();
+    static KWP1281Block makeEndOfCommunicationBlock();
 };

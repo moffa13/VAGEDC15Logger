@@ -19,9 +19,8 @@ add_library(vagedc15loggercore STATIC
 	Protocol/IKWP.cpp
 	Protocol/Utilities.cpp
 	Protocol/KWP1281/KWP1281.cpp
-	Protocol/KWP1281/KWP1281ACKBlock.cpp
 	Protocol/KWP1281/KWP1281Block.cpp
-	Protocol/KWP1281/KWP1281DTCBlock.cpp
+	Protocol/KWP1281/KWP1281Response.cpp
 	Protocol/KWP2000/CustomKWP2000.cpp
 	Protocol/KWP2000/KWP2000.cpp
 	Protocol/KWP2000/KWP2000Message.cpp

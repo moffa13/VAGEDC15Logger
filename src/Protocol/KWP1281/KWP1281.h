@@ -16,8 +16,6 @@ public:
 	std::string requestECUID();
 	std::vector<DTC> requestDTC();
 	std::vector<DTC> clearDTC();
-	static std::string parseInitBlocks(const std::vector<KWP1281Block>& blocks);
-	static KWP1281Block concatenateMultipleBlocks(const std::vector<KWP1281Block>& blocks, std::optional<KWP1281Block::BlockTitleResp> expectedType = std::nullopt);
 	void sendACKBlockKeepAlive();
 	inline virtual int getBaudRate() const override { return 9600; }
 	void sendBlock(KWP1281Block& block);

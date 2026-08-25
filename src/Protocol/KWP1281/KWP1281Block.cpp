@@ -25,3 +25,38 @@ std::vector<uint8_t> KWP1281Block::serialize(bool addEndByte) const
 
     return blockData;
 }
+
+KWP1281Block KWP1281Block::makeACKBlock()
+{
+    KWP1281Block ackBlock{};
+    ackBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleCommon::ACK);
+    return ackBlock;
+}
+
+KWP1281Block KWP1281Block::makeDTCRequestBlock()
+{
+    KWP1281Block ackBlock{};
+    ackBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::DTC);
+    return ackBlock;
+}
+
+KWP1281Block KWP1281Block::makeDTCClearBlock()
+{
+    KWP1281Block ackBlock{};
+    ackBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::CLEAR_DTC);
+    return ackBlock;
+}
+
+KWP1281Block KWP1281Block::makeECUIDBlock()
+{
+    KWP1281Block ackBlock{};
+    ackBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::ECU_ID);
+    return ackBlock;
+}
+
+KWP1281Block KWP1281Block::makeEndOfCommunicationBlock()
+{
+    KWP1281Block ackBlock{};
+    ackBlock.title = static_cast<uint8_t>(KWP1281Block::BlockTitleReq::END_OF_COMMUNICATION);
+    return ackBlock;
+}
