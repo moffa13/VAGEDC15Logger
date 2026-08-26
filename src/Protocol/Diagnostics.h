@@ -28,8 +28,8 @@ private:
     ECUSession& session() { return _session; }
     kwp2000::CustomProtocol& custom() { return static_cast<kwp2000::CustomProtocol&>(_session.kwp2000()); }
     std::shared_ptr<ITransport> _transport;
-    ECUSession _session;
     Logger::Level _oldLogLevel;
+    ECUSession _session;
 };
 
 template<typename ...Args>

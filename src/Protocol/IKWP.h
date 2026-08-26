@@ -27,10 +27,10 @@ protected:
 	void readComplement(uint8_t byte);
 	void sendComplement(uint8_t byte);
 	virtual void onWakeUp(uint16_t version) = 0;
+   	std::shared_ptr<ITransport> _transport;
 	uint8_t _controllerAddress{ 1 };
 	bool _parityEven{ false };
 	bool _connected{ false };
-	std::shared_ptr<ITransport> _transport;
 private:
 	virtual void updateLastActivity() final;
 	std::chrono::steady_clock::time_point _lastActivity;

@@ -37,12 +37,12 @@ public:
     virtual void setDtr(bool on);
     virtual void setRts(bool on);
 private:
-    FT_HANDLE _handle;
-    std::string _serialno;
-    int _baudRate;
     virtual void setBreak(bool on) override;
     virtual void emptyRXBuffer() override;
     virtual void emptyTXBuffer() override;
+    std::string _serialno;
+    int _baudRate;
+    FT_HANDLE _handle;
 
 };
 

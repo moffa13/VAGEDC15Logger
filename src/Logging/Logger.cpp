@@ -28,8 +28,9 @@ std::string_view Logger::lvlToString(Level l)
 		case Logger::Level::Error:   return "error";   break;
 		case Logger::Level::Trace:   return "trace";   break;
 		case Logger::Level::Info:   return "info";   break;
+        case Logger::Level::None:   return "none";   break;
 	}
-	return "none";
+    throw std::invalid_argument{ "Invalid log level value" };
 }
 
 Logger::Level Logger::parseLogLevel(std::string_view s) {
