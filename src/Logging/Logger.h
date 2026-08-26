@@ -60,8 +60,9 @@ private:
 			case Level::Info:  return "[INFO] ";
 			case Level::Warning:  return "[WARN] ";
 			case Level::Error: return "[ERR] ";
+			case Level::None: throw std::invalid_argument{ "Cannot use none Level for logging" };
 		}
-		return "";
+		throw std::invalid_argument{ "Invalid log level value" };
 	}
 
 };
