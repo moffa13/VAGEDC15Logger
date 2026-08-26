@@ -1,7 +1,7 @@
 #pragma once
 #include "Transport/ITransport.h"
 #include "Logging/Logger.h"
-#include "Protocol/KWP2000/CustomKWP2000.h"
+#include "Protocol/KWP2000/CustomProtocol.h"
 #include "Protocol/ECUSession.h"
 #include <memory>
 #include <format>
@@ -26,7 +26,7 @@ private:
     void log(std::format_string<Args...> format, Args&&... args) const;
     void log(std::string_view s) const;
     ECUSession& session() { return _session; }
-    CustomKWP2000& custom() { return static_cast<CustomKWP2000&>(_session.kwp2000()); }
+    kwp2000::CustomProtocol& custom() { return static_cast<kwp2000::CustomProtocol&>(_session.kwp2000()); }
     std::shared_ptr<ITransport> _transport;
     ECUSession _session;
     Logger::Level _oldLogLevel;

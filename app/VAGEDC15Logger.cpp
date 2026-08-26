@@ -12,12 +12,11 @@
 #include "Transport/TransportException.h"
 #include "EDC15/MeasurementCatalog.h"
 #include "Protocol/ECUSession.h"
-#include "Protocol/KWP1281/KWP1281.h"
-#include "Protocol/KWP2000/CustomKWP2000.h"
+#include "Protocol/KWP1281/Protocol.h"
+#include "Protocol/KWP2000/CustomProtocol.h"
 #include "Transport/FTDITransport.h"
 #include "Core/Utilities.h"
 #include "Logging/CSVLogger.h"
-#include "Core/Clock.h"
 #include "message_numbers.h"
 #include "Protocol/Diagnostics.h"
 #include <atomic>
@@ -88,9 +87,9 @@ int main(int argc, char* argv[])
 
         // The timing params to use with the KWP2000 protocol,
         // extracted from the config and from the default values in KWP2000TimingParams otherwise
-        KWP2000TimingParams timingParams;
-        timingParams.P3 = conf.readKey<int>("p3", KWP2000TimingParams::defaultP3);
-        timingParams.P4 = conf.readKey<int>("p4", KWP2000TimingParams::defaultP4);
+        kwp2000::TimingParams timingParams;
+        timingParams.P3 = conf.readKey<int>("p3", kwp2000::TimingParams::defaultP3);
+        timingParams.P4 = conf.readKey<int>("p4", kwp2000::TimingParams::defaultP4);
 
         if (argc > 1) {
             std::string cmd{ argv[1] };
@@ -208,8 +207,8 @@ int main(int argc, char* argv[])
                     Logger::warning("The log file already exists, appending to it.");
                 }
 
-                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::make_unique<CustomKWP2000>(ftdi) };
-                CustomKWP2000& customKWP2000 = static_cast<CustomKWP2000&>(kwpTransition.kwp2000());
+                ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
+                kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
 
                 {
 
@@ -361,8 +360,8 @@ int main(int argc, char* argv[])
                 return 1;                
             }
             else if (cmd == "dump-ram") {
-                ECUSession kwpTransition{ 0x01, std::make_unique<KWP1281>(ftdi), std::make_unique<CustomKWP2000>(ftdi) };
-                CustomKWP2000& customKWP2000 = static_cast<CustomKWP2000&>(kwpTransition.kwp2000());
+                ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
+                kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
                 kwpTransition.connectKWP2000();
                 customKWP2000.dumpRamToFile("EDC15_ram.bin", 0x0000, 0x10000);
 

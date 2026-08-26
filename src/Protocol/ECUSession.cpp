@@ -5,7 +5,7 @@
 
 #include <memory>
 
-ECUSession::ECUSession(uint8_t controllerAddress, std::unique_ptr<KWP1281> kwp1281, std::unique_ptr<KWP2000> kwp2000) :
+ECUSession::ECUSession(uint8_t controllerAddress, std::unique_ptr<kwp1281::Protocol> kwp1281, std::unique_ptr<kwp2000::Protocol> kwp2000) :
 	_controllerAddress(controllerAddress), _kwp1281(std::move(kwp1281)), _kwp2000(std::move(kwp2000))
 {
 
@@ -15,7 +15,7 @@ ECUSession::ECUSession(uint8_t controllerAddress, std::unique_ptr<KWP1281> kwp12
 }
 
 ECUSession::ECUSession(uint8_t controllerAddress, std::shared_ptr<ITransport> transport) :
-	ECUSession(controllerAddress, std::make_unique<KWP1281>(transport), std::make_unique<KWP2000>(transport))
+	ECUSession(controllerAddress, std::make_unique<kwp1281::Protocol>(transport), std::make_unique<kwp2000::Protocol>(transport))
 {
 
 }
@@ -71,12 +71,12 @@ void ECUSession::connectKWP2000()
 
 }
 
-KWP1281& ECUSession::kwp1281()
+kwp1281::Protocol& ECUSession::kwp1281()
 {
 	return *_kwp1281;
 }
 
-KWP2000& ECUSession::kwp2000()
+kwp2000::Protocol& ECUSession::kwp2000()
 {
 	return *_kwp2000;
 }

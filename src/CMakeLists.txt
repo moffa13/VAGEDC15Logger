@@ -18,12 +18,12 @@ add_library(vagedc15loggercore STATIC
 	Protocol/ECUSession.cpp
 	Protocol/IKWP.cpp
 	Protocol/Utilities.cpp
-	Protocol/KWP1281/KWP1281.cpp
-	Protocol/KWP1281/KWP1281Block.cpp
-	Protocol/KWP1281/KWP1281Response.cpp
-	Protocol/KWP2000/CustomKWP2000.cpp
-	Protocol/KWP2000/KWP2000.cpp
-	Protocol/KWP2000/KWP2000Message.cpp
+	Protocol/KWP1281/Protocol.cpp
+	Protocol/KWP1281/Block.cpp
+	Protocol/KWP1281/Response.cpp
+	Protocol/KWP2000/CustomProtocol.cpp
+	Protocol/KWP2000/Protocol.cpp
+	Protocol/KWP2000/Message.cpp
 )
 
 target_include_directories(vagedc15loggercore PUBLIC ./)

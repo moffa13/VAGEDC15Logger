@@ -1,7 +1,7 @@
 #include "Diagnostics.h"
 #include "Protocol/ECUSession.h"
 #include "Protocol/ProtocolException.h"
-#include "Protocol/KWP2000/CustomKWP2000.h"
+#include "Protocol/KWP2000/CustomProtocol.h"
 #include "Logging/Logger.h"
 #include "Core/Clock.h"
 
@@ -19,8 +19,8 @@ Diagnostics::Diagnostics(std::shared_ptr<ITransport> transport) :
     _oldLogLevel(Logger::level),
     _session{
         0x01,
-        std::make_unique<KWP1281>(_transport), 
-        std::make_unique<CustomKWP2000>(_transport) 
+        std::make_unique<kwp1281::Protocol>(_transport), 
+        std::make_unique<kwp2000::CustomProtocol>(_transport)
     }
 {
 
@@ -151,8 +151,8 @@ void Diagnostics::measureSwitchWindow()
 
     log("Testing switch window time bounds (min and max) at end of KWP1281 to enter KWP2000...");
    
-    KWP1281& k1281{ _session.kwp1281() };
-    KWP2000 k2000{ _session.kwp2000() };
+    kwp1281::Protocol& k1281{ _session.kwp1281() };
+    kwp2000::Protocol k2000{ _session.kwp2000() };
 
     auto before = [&]() {
         _transport->setBaudRate(k1281.getBaudRate());
@@ -269,7 +269,7 @@ int Diagnostics::measureKWP2000P3()
         };
 
     auto paramChange = [&](int P3) {
-        KWP2000TimingParams p;
+        kwp2000::TimingParams p;
         p.P3 = P3;
         _session.kwp2000().setTimingParams(p);
         };
@@ -313,7 +313,7 @@ int Diagnostics::measureKWP2000P4()
         };
 
     auto paramChange = [&](int P4) {
-        KWP2000TimingParams p;
+        kwp2000::TimingParams p;
         p.P4 = P4;
         _session.kwp2000().setTimingParams(p);
         };
