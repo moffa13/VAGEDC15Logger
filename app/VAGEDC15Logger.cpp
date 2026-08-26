@@ -215,6 +215,7 @@ int main(int argc, char* argv[])
                     const int retryMax{ conf.readKey<int>("max_retry_first_connection", 2) };
 
                     for (int retryCount{ 0 }; retryCount < retryMax + 1; ++retryCount) {
+                        if(shouldClose) break;
                         try {
                             if(retryCount > 0)
                                 Logger::info("Trying to reconnect ({}/{})...", retryCount, retryMax);
@@ -278,6 +279,7 @@ int main(int argc, char* argv[])
                         int retryCount{ 0 };
 
                         for (; retryCount < retryMax; ++retryCount) {
+                            if(shouldClose) break;
                             try {
                                 Logger::info("Trying to reconnect ({}/{})...", retryCount + 1, retryMax);
                                 kwpTransition.connectKWP2000();

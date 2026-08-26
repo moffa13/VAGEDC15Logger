@@ -7,18 +7,12 @@
 #include <vector>
 #include <array>
 #include <limits>
+#include <stdexcept>
 
-static UCHAR toFTDI(Parity p)
-{
-	switch (p) {
-		case Parity::None:  return FT_PARITY_NONE;
-		case Parity::Odd:   return FT_PARITY_ODD;
-		case Parity::Even:  return FT_PARITY_EVEN;
-		case Parity::Mark:  return FT_PARITY_MARK;
-		case Parity::Space: return FT_PARITY_SPACE;
-	}
-	throw std::invalid_argument{ "Unknown parity" };
-}
+#ifdef __linux__
+#include <libusb-1.0/libusb.h>
+#include "Transport/linux/usb.h"
+#endif
 
 FTDITransport::FTDITransport(std::string serialno, int baudRate) : _serialno(std::move(serialno)), _baudRate(baudRate), _handle(nullptr)
 {
@@ -80,7 +74,7 @@ void FTDITransport::printDevices()
 		FT_LIST_ALL | FT_OPEN_BY_SERIAL_NUMBER
 	);
 
-#ifndef _WIN32
+#ifdef __linux__
     // FT_INVALID_HANDLE if not sudo
     if(status == 2){
         throw TransportException{"FT_INVALID_HANDLE: On Linux, be sure to run as sudo"};
@@ -100,18 +94,37 @@ void FTDITransport::printDevices()
 
 bool FTDITransport::open() {
 
-	FT_STATUS status = FT_OpenEx(
-		(PVOID)_serialno.c_str(),
-		FT_OPEN_BY_SERIAL_NUMBER,
-		&_handle
-	);
+    int retry{2};
+    FT_STATUS status;
 
-#ifndef _WIN32
-    // FT_DEVICE_NOT_FOUND if usbserial & ftdio_sio enabled
-    if(status == 3){
-        throw TransportException{"FT_DEVICE_NOT_FOUND: On Linux, be sure to unload the modules using the ftdi chip by trying sudo modprobe -r ftdi_sio"};
-    }
+    while(retry>0){
+
+    	status = FT_OpenEx(
+		    (PVOID)_serialno.c_str(),
+		    FT_OPEN_BY_SERIAL_NUMBER,
+		    &_handle
+	    );
+
+#ifdef __linux__
+        if(status == FT_OK){
+            retry = 0;
+        }
+        else if(status == FT_DEVICE_NOT_OPENED){
+            // if usbserial & ftdio_sio enabled
+            Logger::info("The device is probably being used by a kernel driver (ftdi_sio)", _serialno);
+            Logger::info("Trying to detach usb with serial {} from default kernel driver...", _serialno);
+            detach_device_from_ftdi_sio_kernel(_serialno);
+            Logger::info("Success!");
+
+        }
+        retry--;
+#else
+        retry = 0;
 #endif
+
+    }
+
+
 
 	check(status, "FT_OpenEx");
 
