@@ -25,7 +25,11 @@
 #include <memory>
 #include <unordered_set>
 #include <algorithm>
-
+#include <string_view>
+#include <filesystem>
+#include <format>
+#include <chrono>
+#include <fstream>
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
 #define CONFIG_FILE "VAGEDC15Logger.cfg"
@@ -33,7 +37,7 @@
 
 int main(int argc, char* argv[]);
 
-void printUsage();
+void printUsage(std::string_view errorMessage = "");
 
 std::atomic_bool shouldClose = false;
 
@@ -110,8 +114,7 @@ int main(int argc, char* argv[])
                     Logger::info("Successfully connected to FTDI interface");
                 }
                 else {
-                    Logger::warning("No interface specified");
-                    printUsage();
+                    printUsage("No interface specified");
                     return 1;
                 }
 
@@ -121,7 +124,7 @@ int main(int argc, char* argv[])
 
 
                 if (argc <= 3) {
-                    Logger::error("You need to provide at least one variable to log!");
+                    printUsage("You need to provide at least one variable to log!");
                     return 1;
                 }
 
@@ -314,7 +317,7 @@ int main(int argc, char* argv[])
                 // Usage VAGEDC15Logger.exe write-ecu-config <binary_file>
 
                 if (argc != 3) {
-                    printUsage();
+                    printUsage("write-ecu-config takes exactly one argument: a binary file");
                     return 1;
                 }
 
@@ -358,16 +361,23 @@ int main(int argc, char* argv[])
                     }
                     return 0;
                 }
-                printUsage();
+                printUsage("list-pid takes no argument, or 'alias-only'");
                 return 1;                
             }
             else if (cmd == "dump-ram") {
-                ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
-                kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
-                kwpTransition.connectKWP2000();
-                customKWP2000.dumpRamToFile("EDC15_ram.bin", 0x0000, 0x10000);
+                if (argc == 3) {
+                    ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
+                    kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
+                    kwpTransition.connectKWP2000();
+                    customKWP2000.dumpRamToFile("EDC15_ram.bin", 0x0000, 0x10000);
 
-                Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
+                    Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
+                }
+                else {
+                    printUsage("dump-ram takes exactly one argument: the interface serial");
+                    return 1;
+                }
+                
             }
             else if (cmd == "diag") {
 
@@ -377,11 +387,11 @@ int main(int argc, char* argv[])
                     shouldSave = true;
                 }
                 else if (argc != 3) {
-                    printUsage();
+                    printUsage("diag takes an interface serial, optionally followed by --save");
                     return 1;
                 }
 
-                int p3, p4{ 0 };
+                int p3{ 0 }, p4{ 0 };
 
                 {
                     Diagnostics d{ ftdi };
@@ -401,13 +411,15 @@ int main(int argc, char* argv[])
                     Logger::info("Successfully determined P3 and P4 timings");
                 }
 
+                return 0;
+
             }
             else if (cmd == "find-dtc") {
 
                 // VAGEDC15Logger.exe find-dtc <interface>
 
                 if (argc != 3) {
-                    printUsage();
+                    printUsage("find-dtc takes exactly one argument: the interface serial");
                     return 1;
                 }
 
@@ -417,6 +429,8 @@ int main(int argc, char* argv[])
                 auto dtcs = kwpTransitionT.kwp1281().requestDTC();
 
                 Logger::print(DTCListToString(dtcs));
+
+                return 0;
                 
             }
             else if (cmd == "clear-dtc") {
@@ -424,7 +438,7 @@ int main(int argc, char* argv[])
                 // VAGEDC15Logger.exe find-dtc <interface>
 
                 if (argc != 3) {
-                    printUsage();
+                    printUsage("clear-dtc takes exactly one argument: the interface serial");
                     return 1;
                 }
 
@@ -441,6 +455,12 @@ int main(int argc, char* argv[])
                 Logger::info("Remaining codes: ");
 
                 Logger::print(DTCListToString(dtcs));
+
+                return 0;
+            }
+            else {
+                printUsage(std::format("unknown command '{}'", cmd));
+                return 1;
             }
  
         }
@@ -469,7 +489,12 @@ int main(int argc, char* argv[])
     
 }
 
-void printUsage() {
+void printUsage(std::string_view errorMessage) {
+
+    if (!errorMessage.empty()) {
+        Logger::error(errorMessage);
+        Logger::breakLine(1);
+    }
     Logger::print("Usage: VAGEDC15Logger.exe <command> [options]");
     Logger::breakLine(1);
     Logger::print("Commands:");
