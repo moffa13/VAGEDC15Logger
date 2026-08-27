@@ -32,7 +32,7 @@ bool isRightDeviceFromSerial(libusb_device* device, libusb_device_handle* device
     unsigned char serialRaw[64];
     int serialLength = libusb_get_string_descriptor_ascii(device_handle, serialNumberIndex, &serialRaw[0], sizeof(serial));
 
-    if(serialLength < 0 || serialLength != serial.size())
+    if(serialLength < 0 || serialLength != static_cast<int>(serial.size()))
         return false;
     
     return serial == std::string(reinterpret_cast<const char*>(serial.data()), serialLength);
