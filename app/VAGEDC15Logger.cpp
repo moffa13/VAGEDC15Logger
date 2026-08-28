@@ -19,6 +19,7 @@
 #include "Logging/CSVLogger.h"
 #include "message_numbers.h"
 #include "Protocol/Diagnostics.h"
+#include "Core/Clock.h"
 #include <atomic>
 #include <signal.h>
 #include <vector>
@@ -227,6 +228,11 @@ int main(int argc, char* argv[])
                         }
                         catch (const ProtocolException&) {
                             Logger::warning("Connection failed.");
+
+                            // Added if the user restarts the program fast. It will fail all attempts if no wait
+                            // Wait only for the first retry, if that does not work, it's probably not the problem
+                            if(retryCount == 0)
+                                Clock::threadWait(5000);
                         }
                     }
                 }

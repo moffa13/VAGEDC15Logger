@@ -20,7 +20,9 @@ void detach_device_from_ftdi_sio_kernel(const std::string& serial){
         libusb_close(device_handle);
         if(found)
             break;
-    }    
+    }   
+    
+    libusb_free_device_list(list, 1);
 
 }
 

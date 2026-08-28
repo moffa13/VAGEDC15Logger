@@ -117,7 +117,7 @@ namespace kwp2000 {
 	void Protocol::resync() {
 		_transport->emptyTXBuffer();
 		_transport->emptyRXBuffer();
-		Clock::wait(getTimeout() / 10);
+		Clock::threadWait(getTimeout() / 10);
 	}
 
 	void Protocol::onWakeUp(uint16_t version)
