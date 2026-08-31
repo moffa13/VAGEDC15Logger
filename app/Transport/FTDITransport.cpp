@@ -115,7 +115,6 @@ bool FTDITransport::open() {
             Logger::info("Trying to detach usb with serial {} from default kernel driver...", _serialno);
             detach_device_from_ftdi_sio_kernel(_serialno);
             Logger::info("Success!");
-
         }
         retry--;
 #else

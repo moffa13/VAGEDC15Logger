@@ -59,7 +59,7 @@ namespace kwp2000 {
 
 		if (checksum != expectedChecksum) {
 			ProtocolException e{ std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum) };
-			e.checksumRelated = true;
+			e.name = ProtocolException::ExceptionName::BAD_CHECKSUM;
 			throw e;
 		}
 
@@ -103,7 +103,7 @@ namespace kwp2000 {
 				return readMessage();
 			}
 			catch (ProtocolException const& e) {
-				if (!e.checksumRelated || actTry == maxTry) throw;
+				if (e.name != ProtocolException::ExceptionName::BAD_CHECKSUM || actTry == maxTry) throw;
 				Logger::debug("Checksum error, message will be send again");
 				resync();
 			}

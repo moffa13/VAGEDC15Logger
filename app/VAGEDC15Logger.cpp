@@ -60,6 +60,19 @@ void createMessageNumberIfNotExists() {
     f.write(static_cast<const char*>(MESSAGE_NUMBERS_TXT_DATA), sizeof(MESSAGE_NUMBERS_TXT_DATA) - 1);
 }
 
+bool checkIfECUSupportsCustomHandler(kwp2000::CustomProtocol& customKWP2000) {
+    try {
+        customKWP2000.readRam(0x0000, 2);
+    }
+    catch (const ProtocolException& e) {
+        if (e.name == ProtocolException::ExceptionName::ERROR_RETURNED) {
+            return false;
+        }
+        throw;
+    }
+    return true;
+}
+
 int main(int argc, char* argv[])
 {
     
@@ -214,55 +227,51 @@ int main(int argc, char* argv[])
                 ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
                 kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
 
-                {
-
-                    const int retryMax{ conf.readKey<int>("max_retry_first_connection", 2) };
-
-                    for (int retryCount{ 0 }; retryCount < retryMax + 1; ++retryCount) {
-                        if(shouldClose) break;
-                        try {
-                            if(retryCount > 0)
-                                Logger::info("Trying to reconnect ({}/{})...", retryCount, retryMax);
-                            kwpTransition.connectKWP2000();
-                            break;
-                        }
-                        catch (const ProtocolException&) {
-                            Logger::warning("Connection failed.");
-
-                            // Added if the user restarts the program fast. It will fail all attempts if no wait
-                            // Wait only for the first retry, if that does not work, it's probably not the problem
-                            if(retryCount == 0)
-                                Clock::threadWait(5000);
-                        }
-                    }
-                }
-                
-
-
                 std::vector<uint16_t> logVariables;
 
                 for (const auto measurement : measurements) {
                     logVariables.push_back(*(measurement->ramVariable));
                 }
 
-                customKWP2000.prepareLogVariables(logVariables);
-
-                Logger::breakLine(2);
-                Logger::print("---------- Measuring values ----------");
-                Logger::breakLine(2);
-
-                
-
-                // Header
-                Logger::print(Utilities::alignRow(logVariablesStr, widths));
+                int returnCode{ 0 };
                 bool shouldCloseError{ false };
 
-                auto lastResponse = std::chrono::steady_clock::now();
 
-                while (!shouldClose && !shouldCloseError) {
+                auto first = [&]() {
 
-                    try {
-                        
+                    // Check that ECU supports our custom code
+                    if (!checkIfECUSupportsCustomHandler(customKWP2000)) {
+                        Logger::error("Your ECU returned an error message trying to access custom handlers.");
+                        Logger::error("That means it has not been flashed with a custom binary that makes fast logging available.");
+                        returnCode = 2;
+                        shouldCloseError = true;
+                    }
+
+                };
+
+                auto retry = [&]() {
+                    Logger::breakLine(1);
+                    csvLogger.warnConnectionLost();
+                };
+
+                auto stopPredicate = [&]() -> bool {
+                    return shouldClose || shouldCloseError;
+                };
+
+                auto action = [&]() {
+
+                    Logger::breakLine(2);
+                    Logger::print("---------- Measuring values ----------");
+                    Logger::breakLine(2);
+
+                    Logger::print(Utilities::alignRow(logVariablesStr, widths));
+
+                    customKWP2000.prepareLogVariables(logVariables);
+
+                    auto lastResponse = std::chrono::steady_clock::now();
+
+                    while (!stopPredicate()) {
+
                         const auto rawReponse = customKWP2000.customLogRead();
                         auto now = std::chrono::steady_clock::now();
                         auto responseTimeUs = std::chrono::duration_cast<std::chrono::microseconds>(now - lastResponse).count();
@@ -276,46 +285,19 @@ int main(int argc, char* argv[])
                         // Formatted for console output
                         const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, measurements);
                         Logger::overlay(std::format("{} sample rate: {:.1f} Hz", Utilities::alignRow(responseHumanreadable, widths), responseFrequency));
-
                     }
-                    catch (const ProtocolException& e) {
 
-                        Logger::breakLine(2);
-                        csvLogger.warnConnectionLost();
-                        Logger::error("A protocol error happened: {}", e.what());
+                };
 
-                        const int retryMax{ conf.readKey<int>("max_retry_lost_connection", 5)};
-                        int retryCount{ 0 };
-
-                        for (; retryCount < retryMax; ++retryCount) {
-                            if(shouldClose) break;
-                            try {
-                                Logger::info("Trying to reconnect ({}/{})...", retryCount + 1, retryMax);
-                                kwpTransition.connectKWP2000();
-                                customKWP2000.prepareLogVariables(logVariables);
-                                Logger::print(Utilities::alignRow(logVariablesStr, widths));
-                                break;
-                            }
-                            catch (const ProtocolException&) {
-                                Logger::warning("Reconnecting failed.");
-                            }
-                        }
-                       
-                        if(retryCount >= retryMax)
-                            shouldCloseError = true;
-                    }
-                    catch (const std::exception&) {
-                        Logger::breakLine(2);
-                        throw;
-                    }
-                }
+                
+                kwpTransition.connectKWP2000Safe(action, first, retry, stopPredicate, conf.readKey<int>("max_retry_connection", 5));
 
                 if (shouldClose) {
                     Logger::breakLine(2);
                     Logger::info("CTRL+C keystroke was pressed, Exiting...");
                 }
                
-                return 0;
+                return returnCode;
 
             }
             else if (cmd == "write-ecu-config") {
@@ -375,7 +357,17 @@ int main(int argc, char* argv[])
                     ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
                     kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
                     kwpTransition.connectKWP2000();
+
+                    // Check that ECU supports our custom code
+                    if (!checkIfECUSupportsCustomHandler(customKWP2000)) {
+                        Logger::error("Your ECU returned an error message trying to access custom handlers.");
+                        Logger::error("That means it has not been flashed with a custom binary that makes fast logging available.");
+                        return 2;
+                    }
+
                     customKWP2000.dumpRamToFile("EDC15_ram.bin", 0x0000, 0x10000);
+
+
 
                     Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
                 }
