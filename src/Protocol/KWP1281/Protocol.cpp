@@ -113,8 +113,10 @@ namespace kwp1281 {
 		const auto response = readBlock();
 
 		if (response.title != static_cast<uint8_t>(Block::BlockTitleCommon::ACK)) {
-			throw ProtocolException{ std::format(
-				"Keep-alive: expected ACK (0x09), got 0x{:X}", response.title) };
+			throw ProtocolException{ 
+				std::format("Keep-alive: expected ACK (0x09), got 0x{:X}", response.title),
+				ProtocolException::ExceptionName::WRONG_BLOCK
+			};
 		}
 
 		g.commit();
@@ -124,8 +126,10 @@ namespace kwp1281 {
 	{
 
 		if (version != 1281) {
-			throw ProtocolException{ std::format(
-				"Expected KWP1281, ECU announced {}", version) };
+			throw ProtocolException{ 
+				std::format("Expected KWP1281, ECU announced {}", version),
+				ProtocolException::ExceptionName::BAD_PROTOCOL
+			};
 		}
 
 		Logger::debug("Connected to KWP1281 !");
@@ -158,7 +162,7 @@ namespace kwp1281 {
 		uint8_t end = readByte();
 
 		if (end != 0x03) {
-			throw ProtocolException{ "End of block is not 0x03" };
+			throw ProtocolException{ "End of block is not 0x03", ProtocolException::ExceptionName::BAD_END_OF_BLOCK };
 		}
 
 		_count = result.counter;

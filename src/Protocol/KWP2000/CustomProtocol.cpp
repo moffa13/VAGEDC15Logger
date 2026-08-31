@@ -58,7 +58,7 @@ namespace kwp2000 {
 		uint8_t messageSize = static_cast<uint8_t>(recv.data.size());
 
 		if (messageSize % 2 != 0)
-			throw ProtocolException{ "ECU returned an odd number of bytes" };
+			throw ProtocolException{ "ECU returned an odd number of bytes", ProtocolException::ExceptionName::INVALID_RESPONSE };
 
 		variables.reserve(messageSize / 2);
 
@@ -67,7 +67,10 @@ namespace kwp2000 {
 		}
 
 		if (variables.size() != _preparedCount) {
-			throw ProtocolException{ std::format("The ECU responded with a number of variables ({}) different to what was requested ({})", variables.size(), _preparedCount) };
+			throw ProtocolException{ 
+				std::format("The ECU responded with a number of variables ({}) different to what was requested ({})", variables.size(), _preparedCount),
+				ProtocolException::ExceptionName::INVALID_RESPONSE
+			};
 		}
 
 		g.commit();
@@ -120,7 +123,7 @@ namespace kwp2000 {
 		uint8_t messageSize = static_cast<uint8_t>(recv.data.size());
 
 		if (messageSize % 2 != 0)
-			throw ProtocolException{ "ECU returned an odd number of bytes" };
+			throw ProtocolException{ "ECU returned an odd number of bytes",  ProtocolException::ExceptionName::INVALID_RESPONSE };
 
 		chunk.reserve(messageSize / 2);
 

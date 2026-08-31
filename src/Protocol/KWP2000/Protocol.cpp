@@ -36,7 +36,13 @@ namespace kwp2000 {
 		uint8_t format = readByte();
 		expectedChecksum += format;
 
-		uint8_t toRead = (format & 0x3F) - 1;
+		uint8_t len = format & 0x3F;
+		uint8_t toRead = len - 1;
+
+		if (len == 0) {
+			// This case is normally not possible
+			throw ProtocolException{ std::format("Invalid format byte 0x{:02X}", format), ProtocolException::ExceptionName::BAD_FRAME };
+		}
 
 		std::vector<uint8_t> read = readBytes(toRead + 3);
 
@@ -58,14 +64,18 @@ namespace kwp2000 {
 
 
 		if (checksum != expectedChecksum) {
-			ProtocolException e{ std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum) };
-			e.name = ProtocolException::ExceptionName::BAD_CHECKSUM;
-			throw e;
+			throw ProtocolException{ 
+				std::format("Checksum of received block does not match expected value (got 0x{:02X} instead of 0x{:02X})", checksum, expectedChecksum),
+				ProtocolException::ExceptionName::BAD_CHECKSUM
+			};
 		}
 
 		if (message.sid == static_cast<uint8_t>(Message::MessageSID::ERROR_SID)) {
-			const unsigned nrc = message.data.empty() ? 0 : message.data[1];
-			throw ProtocolException{ std::format("ECU negative response, NRC 0x{:02X}\n, complete response: {}", nrc, message.toString()) };
+			const unsigned nrc = message.data.size() < 2 ? 0 : message.data[1];
+			throw ProtocolException{ 
+				std::format("ECU negative response, NRC 0x{:02X}\n, complete response: {}", nrc, message.toString()),
+				ProtocolException::ExceptionName::ERROR_RETURNED
+			};
 		}
 
 		return message;
@@ -103,8 +113,12 @@ namespace kwp2000 {
 				return readMessage();
 			}
 			catch (ProtocolException const& e) {
-				if (e.name != ProtocolException::ExceptionName::BAD_CHECKSUM || actTry == maxTry) throw;
-				Logger::debug("Checksum error, message will be send again");
+				if (actTry == maxTry) throw;
+				else if (e.name == ProtocolException::ExceptionName::BAD_PROTOCOL)
+					throw;
+
+				Logger::debug("Protocol {}: {}", e.toString(), e.what());
+				Logger::debug("Message will be sent again");
 				resync();
 			}
 			actTry++;
@@ -115,9 +129,9 @@ namespace kwp2000 {
 	}
 
 	void Protocol::resync() {
+		Clock::threadWait(50);
 		_transport->emptyTXBuffer();
 		_transport->emptyRXBuffer();
-		Clock::threadWait(getTimeout() / 10);
 	}
 
 	void Protocol::onWakeUp(uint16_t version)
@@ -125,7 +139,7 @@ namespace kwp2000 {
 
 		if (version < 2000) {
 			throw ProtocolException{ std::format(
-				"Expected KWP >= 2000, ECU announced {}", version) };
+				"Expected KWP >= 2000, ECU announced {}", version),  ProtocolException::ExceptionName::BAD_PROTOCOL };
 		}
 
 		readComplement(::Protocol::Utilities::matchParity(_controllerAddress, _parityEven));
@@ -144,10 +158,10 @@ namespace kwp2000 {
 			return;
 		}
 
-		Message stop{};
+		/*Message stop{};
 		stop.format = 0x80;
 		stop.sid = static_cast<uint8_t>(Message::MessageSID::STOP_COMMUNICATION);
-		sendReceive(stop);
+		sendReceive(stop);*/
 		_connected = false;
 	}
 }

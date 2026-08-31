@@ -12,12 +12,15 @@ class ECUSession
 {
 
 public:
+
+    enum class SessionResult { Stopped, RetriesExhausted };
+
 	ECUSession(uint8_t controllerAddress, std::unique_ptr<kwp1281::Protocol> kwp1281, std::unique_ptr<kwp2000::Protocol> kwp2000);
 	ECUSession(uint8_t controllerAddress, std::shared_ptr<ITransport> transport);
 	void connectKWP1281();
 	void connectKWP2000();
     template<typename Action, typename First, typename Retry, typename StopPredicate>
-    void connectKWP2000Safe(Action&& action, First&& first, Retry&& retry, StopPredicate&& stopPredicate, int retryMax);
+    SessionResult connectKWP2000Safe(Action&& action, First&& first, Retry&& retry, StopPredicate&& stopPredicate, int retryMax);
 
 	kwp1281::Protocol& kwp1281();
 	kwp2000::Protocol& kwp2000();
@@ -30,42 +33,67 @@ private:
 
 };
 
+
+
 template<typename Action, typename First, typename Retry, typename StopPredicate>
-inline void ECUSession::connectKWP2000Safe(Action&& action, First&& first, Retry&& retry, StopPredicate&& stopPredicate, int retryMax)
+inline ECUSession::SessionResult ECUSession::connectKWP2000Safe(Action&& action, First&& first, Retry&& retry, StopPredicate&& stopPredicate, int retryMax)
 {
+    if (retryMax < 0) retryMax = 0;
 
-    int tryCount{ 0 };
-    int retryCount{ 0 };
+    int failures{ 0 };
+    bool firstDone{ false };
     bool wasConnected{ false };
+    constexpr int minimumSecondValidSession = 1;
 
-    while(retryCount < retryMax + 1 && !stopPredicate()){
+    while (!stopPredicate()) {
+
+        if (failures > retryMax)
+            return SessionResult::RetriesExhausted;
+
         try {
-            if (retryCount > 0)
-                Logger::info("Trying to reconnect ({}/{})...", retryCount, retryMax);
+            if (failures > 0)
+                Logger::info("Trying to reconnect ({}/{})...", failures, retryMax);
             connectKWP2000();
-            wasConnected = true;
-            if (tryCount == 0)
-                first();
-            retryCount = 0;
-            action();
         }
-        catch (const ProtocolException&) {
-            // only trigger for the first fail
-            if (wasConnected && retryCount == 0) {
-                retry();
-            }
-            Logger::warning("Connection failed.");
+        catch (const ProtocolException& e) {
+            Logger::warning("Connection failed: {}", e.what());
+
             // Added if the user restarts the program fast. It will fail all attempts if no wait
             // Wait only for the first retry, if that does not work, it's probably not the problem
-            if (!wasConnected && tryCount == 0) {
+            if (!wasConnected && failures == 0) {
                 Logger::debug("Waiting {} more ms before trying again...", kwp2000().getTimeout().count());
                 Clock::threadWait(static_cast<int>(kwp2000().getTimeout().count()));
             }
-                
+            ++failures;
+            continue;
         }
-        tryCount++;
-        retryCount++;
+
+        wasConnected = true;
+        const auto connectedAt = std::chrono::steady_clock::now();
+        bool inAction{ false };
+
+        try {
+            if (!firstDone) {
+                first();
+                firstDone = true;
+            }
+            if (!stopPredicate()) {
+                inAction = true;
+                action();
+            }
+            failures = 0;
+        }
+        catch (const ProtocolException& e) {
+            Logger::warning("Session lost: {}", e.what());
+            if (inAction)
+                retry();
+
+
+            if (std::chrono::steady_clock::now() - connectedAt > std::chrono::seconds{ minimumSecondValidSession })
+                failures = 0;
+            ++failures;
+        }
     }
 
-
+    return SessionResult::Stopped;
 }

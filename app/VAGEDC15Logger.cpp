@@ -289,8 +289,12 @@ int main(int argc, char* argv[])
 
                 };
 
+
+                int configMaxRetry{ std::max(conf.readKey<int>("max_retry_connection", 5), 5) };
                 
-                kwpTransition.connectKWP2000Safe(action, first, retry, stopPredicate, conf.readKey<int>("max_retry_connection", 5));
+                if (kwpTransition.connectKWP2000Safe(action, first, retry, stopPredicate, configMaxRetry) != ECUSession::SessionResult::Stopped) {
+                    returnCode = 2;
+                }
 
                 if (shouldClose) {
                     Logger::breakLine(2);

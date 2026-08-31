@@ -24,11 +24,11 @@ void IKWP::wakeUp(uint8_t controllerAddress)
 	uint8_t respByte{};
 	auto read = _transport->read(&respByte, 1);
 	if (read == 0) {
-		throw ProtocolException{ "5 baud init: no response from ECU (timeout)" };
+		throw ProtocolException{ "5 baud init: no response from ECU (timeout)", ProtocolException::ExceptionName::TIMEOUT };
 	}
 	if (respByte != INIT_5_BAUD_WAKEUP_SYNC_BYTE) {
 		throw ProtocolException{ std::format(
-			"5 baud init: got 0x{:02X} instead of 0x{:02X}", respByte, INIT_5_BAUD_WAKEUP_SYNC_BYTE) };
+			"5 baud init: got 0x{:02X} instead of 0x{:02X}", respByte, INIT_5_BAUD_WAKEUP_SYNC_BYTE), ProtocolException::ExceptionName::TIMEOUT };
 	}
 
 	uint8_t kw1, kw2;
@@ -58,7 +58,10 @@ void IKWP::readComplement(uint8_t byte) {
 	uint8_t shouldReadBack = static_cast<uint8_t>(~byte);
 
 	if (read != shouldReadBack) {
-		throw ProtocolException{ std::format("Complement read Failed, received 0x{:X} instead of 0x{:X}", read, shouldReadBack) };
+		throw ProtocolException{ 
+			std::format("Complement read Failed, received 0x{:X} instead of 0x{:X}", read, shouldReadBack),
+			ProtocolException::ExceptionName::COMPLEMENT_MISMATCH
+		};
 	}
 }
 
@@ -79,7 +82,7 @@ uint8_t IKWP::readByte()
 
 	uint8_t readByte;
 	if (_transport->read(&readByte, 1) != 1) {
-		throw ProtocolException{ "KWP read timeout" };
+		throw ProtocolException{ "KWP read timeout", ProtocolException::ExceptionName::TIMEOUT };
 	}
 	updateLastActivity();
 	return readByte;
@@ -94,7 +97,7 @@ std::vector<uint8_t> IKWP::readBytes(size_t n)
 	while (got < n) {
 		const size_t r = _transport->read(buf.data() + got, n - got);
 		if (r == 0) {
-			throw ProtocolException{ std::format("Timeout: read {} of {} bytes", got, n) };
+			throw ProtocolException{ std::format("Timeout: read {} of {} bytes", got, n), ProtocolException::ExceptionName::TIMEOUT };
 		}
 		got += r;
 	}
@@ -114,12 +117,12 @@ void IKWP::writeByte(uint8_t byte, bool readEcho) {
 
 	uint8_t echoByte{};
 	if (_transport->read(&echoByte, 1) != 1) {
-		throw ProtocolException{ "Timeout waiting for echo" };
+		throw ProtocolException{ "Timeout waiting for echo", ProtocolException::ExceptionName::TIMEOUT };
 	}
 	updateLastActivity();
 	if (echoByte != byte) {
 		throw ProtocolException{ std::format(
-			"Echo mismatch: sent 0x{:02X}, read back 0x{:02X}", byte, echoByte) };
+			"Echo mismatch: sent 0x{:02X}, read back 0x{:02X}", byte, echoByte), ProtocolException::ExceptionName::ECHO_MISMATCH };
 	}
 }
 void IKWP::init5baud(uint8_t byte, bool parityEven)
