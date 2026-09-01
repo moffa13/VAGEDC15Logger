@@ -73,8 +73,8 @@
 0x0F45 ; ldoRG_BER ; xcdUMR1 ; Boost pressure control status
 0x0F4A ; ldmGLTV ; xcdUMRE ; Turbocharger calibration
 0x0F54 ; fnmWTF ; xcdUMRT ; Coolant temperature for start of injection
-0x0F56 ; zmmFBsoll ; xcdUMRWR ; Start of delivery angle setpoint
-0x0F57 ; zmmFDsoll ; xcdUMRW ; Delivery duration angle setpoint
+0x0F56 ; zmmFBsoll ; xcdUMRWR ; Start of delivery angle setpoint ; soi | start-of-injection
+0x0F57 ; zmmFDsoll ; xcdUMRW ; Delivery duration angle setpoint ; doi | injection-duration
 0x0F58 ; zmoCMVONHE ; xcdUMRWR ; Solenoid energisation start
 0x0F59 ; zmoCMVOFHE ; xcdUMRWR ; Solenoid energisation end
 0x0F5A ; zmoBPSdef1 ; xcdUMR1 ; BIP fault status cylinder 1

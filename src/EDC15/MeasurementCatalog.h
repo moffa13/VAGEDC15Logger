@@ -24,11 +24,14 @@ struct Measurement {
     std::string description;                    // "Drehzahl"
     std::vector<std::string> aliases;           // {"RPM", "regime", "n"}
     std::unordered_map<uint16_t, std::string> conversionTable;
-    bool useFactorOffset = true;
+    bool useFactorOffset{ true };
+    bool isSigned{ false };
     Conversion conversionInfo;
     std::string toPhysical(uint16_t raw) const {
-        if (useFactorOffset)
-            return std::format("{:.{}f}", raw * conversionInfo.factor + conversionInfo.offset, conversionInfo.decimals);
+        if (useFactorOffset) {
+            int rawInt = isSigned ? static_cast<int16_t>(raw) : raw;
+            return std::format("{:.{}f}", rawInt * conversionInfo.factor + conversionInfo.offset, conversionInfo.decimals);
+        }
         else {
             auto it = conversionTable.find(raw);
             if (it == conversionTable.end()) {

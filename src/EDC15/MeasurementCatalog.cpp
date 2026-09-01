@@ -401,7 +401,20 @@ void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 		measurement.conversionInfo.decimals = 2;
 		measurement.conversionInfo.unit = "mg/s";
 	}
-
+	else if (Utilities::contains(measurement.conversions, "xcdUMRW")) { // Injection
+		measurement.isSigned = true;
+		measurement.conversionInfo.factor = 0.023438;
+		measurement.conversionInfo.offset = 0;
+		measurement.conversionInfo.decimals = 2;
+		measurement.conversionInfo.unit = "°";
+	}
+	else if (Utilities::contains(measurement.conversions, "xcdUMRWR")) { // SOI
+		measurement.isSigned = true;
+		measurement.conversionInfo.factor = -0.023438;
+		measurement.conversionInfo.offset = 78;
+		measurement.conversionInfo.decimals = 2;
+		measurement.conversionInfo.unit = "° BTDC";
+	}
 	// FIX THE UMR1 UMR256 PROBLEM!!
 
 }

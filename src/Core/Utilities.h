@@ -20,8 +20,8 @@ namespace Utilities
 		return std::find(vec.begin(), vec.end(), elem) != vec.end();
 	}
 
-	template<typename Container, typename T>
-	inline bool containsOneOf(const Container& vec, const Container& elems)
+	template<typename ContainerA, typename ContainerB>
+	inline bool containsOneOf(const ContainerA& vec, const ContainerB& elems)
 	{
 		for (const auto& elem : elems) {
 			if (contains(vec, elem)) {

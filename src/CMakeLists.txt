@@ -8,6 +8,7 @@ add_library(vagedc15loggercore STATIC
 	Core/Clock.cpp
 	Core/Config.cpp
 	Core/Utilities.cpp
+	EDC15/ECUReadRam.cpp
 	EDC15/DTC.cpp
 	EDC15/DummyECU.cpp
 	EDC15/EDC15File.cpp

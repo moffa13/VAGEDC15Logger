@@ -231,8 +231,8 @@ void EDC15File::writeVagMessagesToFile(const std::filesystem::path& path)
 }
 
 void EDC15File::findKWP2000TimingsP() {
-    auto movE404 = findPatterns("46 XX 2E 00 ED XX", 0);
-    int t = 0xFF;
+    /*auto movE404 = findPatterns("46 XX 2E 00 ED XX", 0);
+    int t = 0xFF;*/
 }
 
 void EDC15File::patchFileSegmentJump(const std::filesystem::path& path, std::vector<uint8_t> patch, size_t patchAddress, std::vector<uint8_t> padding, size_t callingAddress) {

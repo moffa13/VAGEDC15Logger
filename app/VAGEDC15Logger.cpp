@@ -20,6 +20,7 @@
 #include "message_numbers.h"
 #include "Protocol/Diagnostics.h"
 #include "Core/Clock.h"
+#include "EDC15/ECUReadRam.h"
 #include <atomic>
 #include <signal.h>
 #include <vector>
@@ -369,11 +370,14 @@ int main(int argc, char* argv[])
                         return 2;
                     }
 
-                    customKWP2000.dumpRamToFile("EDC15_ram.bin", 0x0000, 0x10000);
+                    auto stopPredicate = [&]() -> bool {return shouldClose; };
 
 
+                    ECUReadRam::dumpRamToFile(kwpTransition, stopPredicate, "EDC15_ram.bin", 0x0000, 0x10000);
 
                     Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
+
+                    return 0;
                 }
                 else {
                     printUsage("dump-ram takes exactly one argument: the interface serial");

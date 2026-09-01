@@ -3,9 +3,6 @@
 #include "Protocol/ProtocolException.h"
 #include "Protocol/ConnectionGuard.h"
 #include "Logging/Logger.h"
-#include "Core/Clock.h"
-#include <filesystem>
-#include <fstream>
 
 namespace kwp2000 {
 	void CustomProtocol::prepareLogVariables(const std::vector<uint16_t>& addresses)
@@ -134,58 +131,6 @@ namespace kwp2000 {
 		g.commit();
 
 		return chunk;
-
-	}
-
-	std::vector<uint16_t> CustomProtocol::readRamChunk(uint32_t startAddr, uint32_t stopAddr)
-	{
-
-		std::vector<uint16_t> chunk;
-
-		size_t sizeByte = stopAddr - startAddr;
-
-		if (sizeByte % 2 != 0 || sizeByte == 0) {
-			throw std::invalid_argument{ "Should read a pair number of bytes greater than 0" };
-		}
-
-		chunk.reserve(sizeByte / 2);
-
-		uint32_t maxRead{ MAX_READ_RAM };
-		uint32_t currAddr = startAddr;
-
-		while (currAddr < stopAddr) {
-			if (currAddr + MAX_READ_RAM > stopAddr)
-			{
-				maxRead = stopAddr - currAddr;
-			}
-
-			auto&& newChunk = readRam(currAddr, maxRead);
-			Clock::wait(3);
-			chunk.insert(chunk.end(), std::make_move_iterator(newChunk.begin()), std::make_move_iterator(newChunk.end()));
-
-			currAddr += maxRead;
-		}
-
-
-		return chunk;
-
-	}
-
-	void CustomProtocol::dumpRamToFile(const std::filesystem::path& path, uint32_t startAddr, uint32_t stopAddr)
-	{
-		std::ofstream f{ path, std::ios::out | std::ios::trunc | std::ios::binary };
-		if (!f) {
-			throw std::runtime_error{ "Cannot open file" };
-		}
-		auto chunk = readRamChunk(startAddr, stopAddr);
-
-		f.write(reinterpret_cast<const char*>(chunk.data()), static_cast<std::streamsize>(chunk.size() * sizeof(uint16_t)));
-	}
-
-	void CustomProtocol::findFreeRam(uint32_t startAddr, uint32_t stopAddr, uint32_t nContiguousBytes)
-	{
-
-		// Yet to be implemented
 
 	}
 
