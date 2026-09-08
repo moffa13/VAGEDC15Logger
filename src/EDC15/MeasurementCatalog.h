@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <format>
+#include <string_view>
 
 struct Conversion {
     double factor{ 1.0 };
@@ -59,7 +60,7 @@ public:
     std::vector<std::string> rawToPhysicalValues(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements) const;
     std::vector<std::string> rawToPhysicalValuesNoUnit(const std::vector<uint16_t>& values, const std::vector<const Measurement*>& measurements) const;
     const std::vector<Measurement>& getCatalog() const;
-    const Measurement& getFromName(std::string const& name) const;
+    const Measurement& getFromName(const std::string_view name) const;
 private:
     void setConversionInfos(Measurement& measurement);
     std::vector<Measurement> _items;

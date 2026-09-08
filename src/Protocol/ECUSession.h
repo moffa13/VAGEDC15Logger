@@ -43,9 +43,10 @@ inline ECUSession::SessionResult ECUSession::connectKWP2000Safe(Action&& action,
     int failures{ 0 };
     bool firstDone{ false };
     bool wasConnected{ false };
+    bool finished{ false };
     constexpr int minimumSecondValidSession = 1;
 
-    while (!stopPredicate()) {
+    while (!stopPredicate() && !finished) {
 
         if (failures > retryMax)
             return SessionResult::RetriesExhausted;
@@ -80,6 +81,7 @@ inline ECUSession::SessionResult ECUSession::connectKWP2000Safe(Action&& action,
             if (!stopPredicate()) {
                 inAction = true;
                 action();
+                finished = true;
             }
             failures = 0;
         }

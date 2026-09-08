@@ -7,7 +7,13 @@ FetchContent_MakeAvailable(googletest)
 
 
 
-add_executable(tests test_kwp1281.cpp test_catalog.cpp test_edc15file.cpp)
+add_executable(
+    tests
+    test_kwp1281.cpp
+    test_catalog.cpp
+    test_edc15file.cpp
+    test_command_interpreter.cpp
+)
 target_link_libraries(tests PRIVATE vagedc15loggercore GTest::gtest_main)
 
 target_compile_definitions(tests PRIVATE

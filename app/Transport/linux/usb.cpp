@@ -1,6 +1,19 @@
 #include "usb.h"
 #include <libusb-1.0/libusb.h>
 
+static bool isRightDeviceFromSerial(libusb_device* device, libusb_device_handle* device_handle, const std::string& serial){
+    libusb_device_descriptor descriptor;
+    if(libusb_get_device_descriptor(device, &descriptor) != 0) return false;
+    uint8_t serialNumberIndex = descriptor.iSerialNumber;
+    unsigned char serialRaw[64];
+    int serialLength = libusb_get_string_descriptor_ascii(device_handle, serialNumberIndex, &serialRaw[0], sizeof(serial));
+
+    if(serialLength < 0 || serialLength != static_cast<int>(serial.size()))
+        return false;
+    
+    return serial == std::string(reinterpret_cast<const char*>(serial.data()), serialLength);
+}
+
 void detach_device_from_ftdi_sio_kernel(const std::string& serial){
 
     libusb_device **list;
@@ -27,17 +40,4 @@ void detach_device_from_ftdi_sio_kernel(const std::string& serial){
 }
 
 
-bool isRightDeviceFromSerial(libusb_device* device, libusb_device_handle* device_handle, const std::string& serial){
-    libusb_device_descriptor descriptor;
-    if(libusb_get_device_descriptor(device, &descriptor) != 0) return false;
-    uint8_t serialNumberIndex = descriptor.iSerialNumber;
-    unsigned char serialRaw[64];
-    int serialLength = libusb_get_string_descriptor_ascii(device_handle, serialNumberIndex, &serialRaw[0], sizeof(serial));
 
-    if(serialLength < 0 || serialLength != static_cast<int>(serial.size()))
-        return false;
-    
-    return serial == std::string(reinterpret_cast<const char*>(serial.data()), serialLength);
-
-
-}

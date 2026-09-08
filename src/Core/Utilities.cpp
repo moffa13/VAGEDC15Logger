@@ -54,12 +54,5 @@ namespace Utilities
         return s.substr(first, last - first + 1);
     }
 
-    std::string alignRow(const std::vector<std::string>& cells, const std::vector<size_t>& widths) {
-        std::string res;
-        for (size_t i = 0; i < cells.size(); ++i) {
-            if (i) res += "  ";
-            res += std::format("{:>{}}", cells[i], widths[i]);
-        }
-        return res;
-    }
+
 }

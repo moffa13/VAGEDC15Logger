@@ -4,7 +4,9 @@
 #include <windows.h>
 #endif
 
+#include "Core/CommandInterpreter.h"
 #include "Core/Config.h"
+#include "Core/MeasurementSelection.h"
 #include "EDC15/EDC15File.h"
 #include "EDC15/ECUMessageMapping.h"
 #include "Logging/Logger.h"
@@ -19,19 +21,18 @@
 #include "Logging/CSVLogger.h"
 #include "message_numbers.h"
 #include "Protocol/Diagnostics.h"
-#include "Core/Clock.h"
 #include "EDC15/ECUReadRam.h"
 #include <atomic>
 #include <signal.h>
 #include <vector>
 #include <memory>
-#include <unordered_set>
 #include <algorithm>
 #include <string_view>
 #include <filesystem>
 #include <format>
 #include <chrono>
 #include <fstream>
+
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
 #define CONFIG_FILE "VAGEDC15Logger.cfg"
@@ -110,9 +111,12 @@ int main(int argc, char* argv[])
         timingParams.P3 = conf.readKey<int>("p3", kwp2000::TimingParams::defaultP3);
         timingParams.P4 = conf.readKey<int>("p4", kwp2000::TimingParams::defaultP4);
 
-        if (argc > 1) {
-            std::string cmd{ argv[1] };
-            if (cmd == "list") {
+
+        CommandInterpreter interpreter{ argc, argv };
+
+        if (interpreter.getCommand().has_value()) {
+
+            if (interpreter.isCommand("list")) {
                 FTDITransport::printDevices();
                 return 0;
             }
@@ -121,10 +125,12 @@ int main(int argc, char* argv[])
             std::shared_ptr<FTDITransport> ftdi;
 
             // Make sure the interface is OK if needed
-            if (Utilities::contains(needInterface, cmd)) {
+            if (Utilities::contains(needInterface, *interpreter.getCommand())) {
 
-                if (argc >= 3) {
-                    ftdi = std::make_shared<FTDITransport>(argv[2], 9600);
+                interpreter.addNeedsValue("interface");
+
+                if (interpreter.hasOption("interface") && interpreter.optionHasValue("interface")) {
+                    ftdi = std::make_shared<FTDITransport>(std::string{ *interpreter.getOption("interface") }, 9600);
                     ftdi->open();
                     Logger::info("Successfully connected to FTDI interface");
                 }
@@ -135,25 +141,24 @@ int main(int argc, char* argv[])
 
             }
 
-            if (cmd == "log") {
+            if (interpreter.isCommand("log")) {
+
+                interpreter.addNeedsValue("file");
 
 
-                if (argc <= 3) {
+                if (interpreter.countFreeArgs() < 1) {
                     printUsage("You need to provide at least one variable to log!");
                     return 1;
                 }
 
-                std::string fileArg{ argv[3] };
                 std::string filename{};
-                size_t variablesStart = 3;
 
-                if (fileArg == "--file") {
-                    if (argc <= 5) {
+                if (interpreter.hasOption("file")) {
+                    if (!interpreter.optionHasValue("file")) {
                         Logger::error("--file requires a filename and at least one variable");
                         return 1;
                     }
-                    filename = argv[4];
-                    variablesStart = 5;
+                    filename = *interpreter.getOption("file");
                 }
                 else {
                     Logger::warning("No file specified, the log won't be written!");
@@ -164,59 +169,21 @@ int main(int argc, char* argv[])
                 CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator", ',') };
 
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
-
                 auto assoc = ECUMessageMapping::read(ECU_SPECIFIC_CONFIG_FILENAME);
                 catalog.associateECUSpecificBranching(assoc);
 
                 // The variables named by the user
-                std::vector<std::string> logVariablesStr(argv + variablesStart, argv + argc);
+                const auto& logVariablesStr = interpreter.freeArgs();
+                
+                MeasurementSelection logging{ catalog, logVariablesStr };              
 
-                std::vector<const Measurement*> measurements;
-                std::vector<size_t> widths;
-
-                measurements.reserve(logVariablesStr.size());
-                widths.reserve(logVariablesStr.size());
-
-                {
-
-                    std::vector<std::string> uniqueNames;
-                    std::unordered_set<const Measurement*> seen;
-                    uniqueNames.reserve(logVariablesStr.size());
-                    seen.reserve(logVariablesStr.size());
-
-                    for (const auto& var : logVariablesStr) {
-
-                        // Try to get address early to inform user it does not exist
-                        const auto& measurement = catalog.getFromName(var);
-
-                        if (!measurement.ramVariable) {
-                            Logger::warning("The bosch name '{}', used using '{}' has no associated ram variable in the ECU", measurement.boschName, var);
-                            continue;
-                        }
-
-                        if (!seen.insert(&measurement).second) {
-                            Logger::warning("Variable '{}' already requested, ignoring duplicate", var);
-                            continue;
-                        }
-
-                        // Create a human readable value from a measurement, that will give e.g 1250rpm
-                        auto testMeasuremenHR = catalog.rawToPhysicalValue(9999, &measurement);
-                        // Create a vector containing the biggest size between the name and the HR value
-                        widths.push_back((std::max)({ var.size(), testMeasuremenHR.size(), size_t{8} }));
-
-
-                        measurements.push_back(&measurement);
-                        uniqueNames.push_back(var);
-                    }
-
-
-                    logVariablesStr = std::move(uniqueNames);
-
+                if (logging.empty()) {
+                    Logger::error("None of the requested variables can be logged");
+                    return 1;
                 }
 
-
-                csvLogger.writeNames(logVariablesStr, measurements);
-                csvLogger.writeUnits(measurements);
+                csvLogger.writeNames(logging.names(), logging.measurements());
+                csvLogger.writeUnits(logging.measurements());
 
                 if (csvLogger.hasDerivedFilename()) {
                     Logger::warning("A new log file was created because the headers were not the same.");
@@ -225,14 +192,8 @@ int main(int argc, char* argv[])
                     Logger::warning("The log file already exists, appending to it.");
                 }
 
-                ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
+                ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi, timingParams) };
                 kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
-
-                std::vector<uint16_t> logVariables;
-
-                for (const auto measurement : measurements) {
-                    logVariables.push_back(*(measurement->ramVariable));
-                }
 
                 int returnCode{ 0 };
                 bool shouldCloseError{ false };
@@ -265,9 +226,9 @@ int main(int argc, char* argv[])
                     Logger::print("---------- Measuring values ----------");
                     Logger::breakLine(2);
 
-                    Logger::print(Utilities::alignRow(logVariablesStr, widths));
+                    Logger::print(Utilities::alignRow(logging.names(), logging.widths()));
 
-                    customKWP2000.prepareLogVariables(logVariables);
+                    customKWP2000.prepareLogVariables(logging.logVariables());
 
                     auto lastResponse = std::chrono::steady_clock::now();
 
@@ -280,12 +241,12 @@ int main(int argc, char* argv[])
                         lastResponse = now;
 
                         // Formatted for the csv
-                        const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, measurements);
+                        const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, logging.measurements());
                         csvLogger.writeElements(responseConvertedNoUnit);
 
                         // Formatted for console output
-                        const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, measurements);
-                        Logger::overlay(std::format("{} sample rate: {:.1f} Hz", Utilities::alignRow(responseHumanreadable, widths), responseFrequency));
+                        const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, logging.measurements());
+                        Logger::overlay(std::format("{} sample rate: {:.1f} Hz", Utilities::alignRow(responseHumanreadable, logging.widths()), responseFrequency));
                     }
 
                 };
@@ -305,18 +266,18 @@ int main(int argc, char* argv[])
                 return returnCode;
 
             }
-            else if (cmd == "write-ecu-config") {
+            else if (interpreter.isCommand("write-ecu-config")) {
 
                 // Usage VAGEDC15Logger.exe write-ecu-config <binary_file>
 
-                if (argc != 3) {
+                if (interpreter.countFreeArgs() != 1) {
                     printUsage("write-ecu-config takes exactly one argument: a binary file");
                     return 1;
                 }
 
                 std::string outputFile = std::format("./{}", ECU_SPECIFIC_CONFIG_FILENAME);
   
-                EDC15File edc15{ argv[2]};
+                EDC15File edc15{ interpreter.freeArg(0)};
 
                 edc15.writeVagMessagesToFile(outputFile);
 
@@ -325,10 +286,10 @@ int main(int argc, char* argv[])
 
                 return 0;
             }
-            else if (cmd == "list-pid") {
+            else if (interpreter.isCommand("list-pid")) {
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
                 const auto& items = catalog.getCatalog();
-                if (argc == 2) {
+                if (!interpreter.hasArgs()) {
                     size_t maxNameSize{ 0 };
                     for (const auto& item : items) {
                         size_t n{ item.boschName.size() };
@@ -340,7 +301,7 @@ int main(int argc, char* argv[])
                     }
                     return 0;
                 }
-                else if (argc == 3 && std::string{ argv[2] } == "alias-only") {
+                else if (interpreter.hasOption("alias-only")) {
 
                     size_t maxNameSize{ 0 };
                     for (const auto& item : items) {
@@ -354,12 +315,12 @@ int main(int argc, char* argv[])
                     }
                     return 0;
                 }
-                printUsage("list-pid takes no argument, or 'alias-only'");
+                printUsage("list-pid takes no argument, or '--alias-only'");
                 return 1;                
             }
-            else if (cmd == "dump-ram") {
-                if (argc == 3) {
-                    ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi) };
+            else if (interpreter.isCommand("dump-ram")) {
+                if (interpreter.countOptArgs() == 1 && interpreter.countFreeArgs() == 0) {
+                    ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi, timingParams) };
                     kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
                     kwpTransition.connectKWP2000();
 
@@ -385,16 +346,17 @@ int main(int argc, char* argv[])
                 }
                 
             }
-            else if (cmd == "diag") {
+            else if (interpreter.isCommand("diag")) {
 
                 bool shouldSave{ false };
 
-                if (argc == 4 && std::string{ argv[3] } == "--save") {
-                    shouldSave = true;
-                }
-                else if (argc != 3) {
+                if (interpreter.countOptArgs() > 2 || interpreter.countFreeArgs() > 0) {
                     printUsage("diag takes an interface serial, optionally followed by --save");
                     return 1;
+                }
+
+                if (interpreter.hasOption("save")) {
+                    shouldSave = true;
                 }
 
                 int p3{ 0 }, p4{ 0 };
@@ -420,11 +382,11 @@ int main(int argc, char* argv[])
                 return 0;
 
             }
-            else if (cmd == "find-dtc") {
+            else if (interpreter.isCommand("find-dtc")) {
 
                 // VAGEDC15Logger.exe find-dtc <interface>
 
-                if (argc != 3) {
+                if (interpreter.countOptArgs() > 1 || interpreter.countFreeArgs() > 0) {
                     printUsage("find-dtc takes exactly one argument: the interface serial");
                     return 1;
                 }
@@ -439,11 +401,11 @@ int main(int argc, char* argv[])
                 return 0;
                 
             }
-            else if (cmd == "clear-dtc") {
+            else if (interpreter.isCommand("clear-dtc")) {
 
                 // VAGEDC15Logger.exe find-dtc <interface>
 
-                if (argc != 3) {
+                if (interpreter.countOptArgs() > 1 || interpreter.countFreeArgs() > 0) {
                     printUsage("clear-dtc takes exactly one argument: the interface serial");
                     return 1;
                 }
@@ -465,7 +427,7 @@ int main(int argc, char* argv[])
                 return 0;
             }
             else {
-                printUsage(std::format("unknown command '{}'", cmd));
+                printUsage(std::format("unknown command '{}'", *(interpreter.getCommand())));
                 return 1;
             }
  
@@ -505,24 +467,26 @@ void printUsage(std::string_view errorMessage) {
     Logger::breakLine(1);
     Logger::print("Commands:");
     Logger::print("  list                                                            List all connected FTDI interfaces");
-    Logger::print("  list-pid         [alias-only]                                   List all usable pids with their descriptions");
-    Logger::print("  log              <serial>       [--file <file>] [variable...]   Log variables");
-    Logger::print("  find-dtc         <serial>                                       Find ECU DTCs");
-    Logger::print("  clear-dtc        <serial>                                       Clear ECU DTCs and show remaining ones");
-    Logger::print("  diag             <serial>       [--save]                        Find the best P3, P4 values (--save to save into config file)");
+    Logger::print("  list-pid  [--alias-only]                                        List all usable pids with their descriptions");
+    Logger::print("  log       --interface <serial>  [--file <file>] [variable...]   Log variables");
+    Logger::print("  find-dtc  --interface <serial>                                  Find ECU DTCs");
+    Logger::print("  clear-dtc --interface <serial>                                  Clear ECU DTCs and show remaining ones");
+    Logger::print("  diag      --interface <serial>  [--save]                        Find the best P3, P4 values (--save to save into config file)");
+    Logger::print("  dump-ram  --interface <serial>                                  Dumps the whole ECU's RAM and put the file next to the executable");
     Logger::print("  write-ecu-config <binary-file>                                  Write ecu-specific config");
 
     Logger::breakLine(1);
     Logger::print("Examples:");
     Logger::print("  VAGEDC15Logger.exe list");
     Logger::print("  VAGEDC15Logger.exe list-pid");
-    Logger::print("  VAGEDC15Logger.exe list-pid alias-only");
-    Logger::print("  VAGEDC15Logger.exe log A6000001 dzmnmit anmWTF");
-    Logger::print("  VAGEDC15Logger.exe log A6000001 rpm coolant-temp");
-    Logger::print("  VAGEDC15Logger.exe log A6000001 --file test.csv dzmnmit anmWTF");
-    Logger::print("  VAGEDC15Logger.exe find-dtc A6000001");
-    Logger::print("  VAGEDC15Logger.exe clear-dtc A6000001");
-    Logger::print("  VAGEDC15Logger.exe diag A6000001");
-    Logger::print("  VAGEDC15Logger.exe diag A6000001 --save");
+    Logger::print("  VAGEDC15Logger.exe list-pid --alias-only");
+    Logger::print("  VAGEDC15Logger.exe log --interface A6000001 dzmnmit anmWTF");
+    Logger::print("  VAGEDC15Logger.exe log --interface A6000001 rpm coolant-temp");
+    Logger::print("  VAGEDC15Logger.exe log --interface A6000001 --file test.csv dzmnmit anmWTF");
+    Logger::print("  VAGEDC15Logger.exe find-dtc --interface A6000001");
+    Logger::print("  VAGEDC15Logger.exe clear-dtc --interface A6000001");
+    Logger::print("  VAGEDC15Logger.exe diag --interface A6000001");
+    Logger::print("  VAGEDC15Logger.exe diag --interface A6000001 --save");
+    Logger::print("  VAGEDC15Logger.exe dump-ram --interface A6000001");
     Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
 }

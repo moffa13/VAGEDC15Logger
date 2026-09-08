@@ -147,7 +147,7 @@ const std::vector<Measurement>& MeasurementCatalog::getCatalog() const
 /// <param name="name">Symbol name or alias, e.g. "dzmNmit".</param>
 /// <returns>A reference to the catalog entry. It stays valid until the catalog is reloaded.</returns>
 /// <exception cref="std::logic_error">No entry carries that name or alias.</exception>
-const Measurement& MeasurementCatalog::getFromName(std::string const& name) const
+const Measurement& MeasurementCatalog::getFromName(const std::string_view name) const
 {
 
 	auto resAlias = _byName.find(Utilities::normalize(name));
