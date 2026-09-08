@@ -48,25 +48,7 @@ on top of the same core.
 
 Two things will bite you before the first byte goes out.
 
-### 1. Kick the kernel driver off the cable
-
-`ftdi_sio` claims the device on plug-in and exposes it as `/dev/ttyUSB0`. D2XX can see the
-device but can't open it — you get `FT_DEVICE_NOT_FOUND` or `FT_DEVICE_NOT_OPENED`.
-
-```bash
-sudo rmmod ftdi_sio usbserial
-```
-
-To make it stick across reboots:
-
-```bash
-echo -e "blacklist ftdi_sio\nblacklist usbserial" | sudo tee /etc/modprobe.d/blacklist-ftdi.conf
-sudo update-initramfs -u
-```
-
-Check it worked: after replugging the cable, `/dev/ttyUSB0` should **not** appear.
-
-### 2. Permissions
+### Permissions
 
 Rather than running as root:
 
@@ -79,12 +61,6 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 Then unplug/replug. Make sure your user is in `plugdev` (`groups`), and log out and back in
 if you had to add it.
-
-If `brltty` is installed (it is, by default, on Mint), it will fight you for the FT232 chip:
-
-```bash
-sudo systemctl stop brltty && sudo systemctl disable brltty
-```
 
 ---
 
@@ -128,7 +104,7 @@ Lists every connected FTDI device with its serial number. You will need that ser
 
 ```bash
 ./VAGEDC15Logger list-pid              # Bosch numbers with their descriptions
-./VAGEDC15Logger list-pid alias-only   # just the friendly aliases
+./VAGEDC15Logger list-pid --alias-only   # just the friendly aliases
 ```
 
 Both the aliases and the descriptions come from `message_numbers.txt`. That file is written
@@ -170,9 +146,9 @@ or by an alias. The defaults are:
 ### 4. Log
 
 ```bash
-./VAGEDC15Logger log A6000001 dzmnmit anmWTF
-./VAGEDC15Logger log A6000001 rpm coolant-temp
-./VAGEDC15Logger log A6000001 --file test.csv rpm coolant-temp
+./VAGEDC15Logger log --interface A6000001 dzmnmit anmWTF
+./VAGEDC15Logger log --interface A6000001 rpm coolant-temp
+./VAGEDC15Logger log --interface A6000001 --file test.csv rpm coolant-temp
 ```
 
 The first argument is the FTDI serial from `list`.

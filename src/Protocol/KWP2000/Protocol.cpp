@@ -56,9 +56,7 @@ namespace kwp2000 {
 		message.source = read[1];
 		message.sid = read[2];
 
-		for (int i{ 0 }; i < toRead; ++i) {
-			message.data.assign(read.begin() + 3, read.end());
-		}
+		message.data.assign(read.begin() + 3, read.end());
 
 		uint8_t checksum = readByte();
 
