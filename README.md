@@ -52,11 +52,13 @@ Two things will bite you before the first byte goes out.
 
 Rather than running as root:
 
+The user should be allowed to communicate with the ftdi vendor.
+For that, a rule needs to be added to /etc/udev/rules.d.
+
+You can run the script below to automatically add the rule
+
 ```bash
-sudo tee /etc/udev/rules.d/99-ftdi.rules <<'EOF'
-SUBSYSTEM=="usb", ATTR{idVendor}=="0403", MODE="0666", GROUP="plugdev"
-EOF
-sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo ./apply_usb_rights.sh
 ```
 
 Then unplug/replug. Make sure your user is in `plugdev` (`groups`), and log out and back in
