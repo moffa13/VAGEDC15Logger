@@ -1,6 +1,6 @@
 # VAGEDC15Logger
 
-A cross-platform C++ logging tool for capturing and analyzing live diagnostic data on VAG EDC15 ECUs.
+A fast cross-platform C++ logging tool for capturing and analyzing live diagnostic data on VAG EDC15 ECUs.
 
 It reads many RAM variables at once, at a decent refresh rate (plenty of room left for
 optimization), and logs everything to a plain CSV file.
@@ -9,6 +9,8 @@ This is achieved through a **custom KWP2000 service (`0x28`)**: C code compiled 
 architecture and grafted into the ECU's KWP2000 dispatcher. Standard KWP1281 and KWP2000
 connections work on any stock ECU, but **anything past that requires the ECU to be flashed
 with the custom handler.**
+
+The code relies almost exclusively on the C++ standard library. The only external dependencies are the FTDI D2XX library, libusb-1.0, and the Win32 API; plus GoogleTest for the unit tests.
 
 ---
 
@@ -44,11 +46,7 @@ on top of the same core.
 
 ---
 
-## Linux setup
-
-Two things will bite you before the first byte goes out.
-
-### Permissions
+## Linux permissions
 
 Rather than running as root:
 
@@ -125,25 +123,28 @@ Two rules apply when it is loaded:
 Variables can therefore be referenced either by their Bosch short name (`dzmnmit`, `anmWTF`)
 or by an alias. The defaults are:
 
-| Alias | Description |
-|---|---|
-| `rpm`, `engine-speed` | Engine speed |
-| `coolant-temp` | Coolant temperature |
-| `oil-temp` | Oil temperature sensor |
-| `iat` | Intake air temperature |
-| `ambient-temp`, `outside-temp` | Ambient temperature |
-| `boost-value` | Boost / intake manifold pressure — actual value |
-| `boost-request` | Setpoint for turbocharger / throttle |
-| `n75-actual` | Boost pressure / throttle actuator |
-| `ambient-pressure` | Atmospheric pressure |
-| `vehicle-speed` | Current vehicle speed — actual value |
-| `vehicle-acceleration` | Acceleration |
-| `throttle-value` | Accelerator pedal sensor analogue value |
-| `iq` | Current injection quantity |
-| `driver-wish` | Requested quantity — pedal |
-| `final-limiter` | Limiting quantity |
-| `smoke-limiter` | Smoke limit quantity |
-| `torque-limiter` | Torque limiting quantity |
+| Alias | Bosch | Description |
+|---|---|---|
+| `rpm`, `engine-speed` | dzmNmit | Engine speed |
+| `coolant-temp` | anmWTF | Coolant temperature |
+| `oil-temp` | anmOTF | Oil temperature sensor |
+| `iat` | anmLTF | Intake air temperature |
+| `ambient-temp`, `outside-temp` | anmUTF | Ambient temperature |
+| `boost-value` | ldmP_Llin | Boost / intake manifold pressure — actual value |
+| `boost-request` | ldmP_Lsoll | Setpoint for turbocharger / throttle |
+| `n75-actual` | ehmFLD_DK | Boost pressure / throttle actuator |
+| `ambient-pressure` | anmADF | Atmospheric pressure |
+| `battery-voltage` | anmUBATT | Battery voltage |
+| `vehicle-speed` | fgmFGAKT | Current vehicle speed — actual value |
+| `vehicle-acceleration` | fgmBESCH | Acceleration |
+| `throttle-value` | anmPWG | Accelerator pedal sensor analogue value |
+| `iq` | mrmM_EAKT | Current injection quantity |
+| `driver-wish` | mrmM_EPWG | Requested quantity — pedal |
+| `final-limiter` | mrmM_EBEGR | Limiting quantity |
+| `smoke-limiter` | mrmBM_ERAU | Smoke limit quantity |
+| `torque-limiter` | mrmBM_EMOM | Torque limiting quantity |
+| `soi`, `start-of-injection` | zmmFBsoll | Start of delivery angle setpoint |
+| `doi`, `injection-duration` | zmmFDsoll | Delivery duration angle setpoint |
 
 ### 4. Log
 
@@ -184,3 +185,5 @@ TBD
 ## Author
 
 Moffa13 — `moffa13@moffa13.com`
+
+Made with Love for the VAG Community <3

@@ -22,6 +22,7 @@
 #include "message_numbers.h"
 #include "Protocol/Diagnostics.h"
 #include "EDC15/ECUReadRam.h"
+#include "console_input.h"
 #include <atomic>
 #include <signal.h>
 #include <vector>
@@ -164,9 +165,9 @@ int main(int argc, char* argv[])
                     Logger::warning("No file specified, the log won't be written!");
                 }
 
+                KeyboardPoller kbp;
 
-
-                CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator", ',') };
+                CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator", ','), true};
 
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
                 auto assoc = ECUMessageMapping::read(ECU_SPECIFIC_CONFIG_FILENAME);
@@ -233,6 +234,13 @@ int main(int argc, char* argv[])
                     auto lastResponse = std::chrono::steady_clock::now();
 
                     while (!stopPredicate()) {
+
+                        auto pressed = kbp.poll();
+                        if (pressed && std::tolower(*pressed) == 'm') {
+                            csvLogger.addPendingMarker();
+                            Logger::overlay("Marker added");
+                            Logger::breakLine(1);
+                        }
 
                         const auto rawReponse = customKWP2000.customLogRead();
                         auto now = std::chrono::steady_clock::now();
