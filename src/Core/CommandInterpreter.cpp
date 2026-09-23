@@ -133,6 +133,24 @@ std::optional<std::string_view> CommandInterpreter::getCommand() const
     return _args[0];
 }
 
+/// <summary>
+/// Returns the value associated with an option.
+/// </summary>
+/// <param name="name">
+/// Option name, with or without leading dashes.
+/// Must have been declared via addNeedsValue(), otherwise the call throws.
+/// </param>
+/// <returns>
+/// The option's value, or std::nullopt if the option was not passed
+/// or was passed without a value. Use hasOption() / optionHasValue()
+/// to tell those two cases apart.
+/// The returned view points into argv and stays valid for the
+/// lifetime of this CommandInterpreter.
+/// </returns>
+/// <exception cref="std::runtime_error">
+/// Thrown if the option was not declared via addNeedsValue().
+/// This signals a programming error, not bad user input.
+/// </exception>
 std::optional<std::string_view> CommandInterpreter::getOption(std::string_view name) const {
 
     makeArgs();
@@ -146,6 +164,28 @@ std::optional<std::string_view> CommandInterpreter::getOption(std::string_view n
     });
 
     if (it == _optArgs.end())
-        throw std::runtime_error(std::format("No option {} found", name)); 
+        return std::nullopt;
     return it->second;
+}
+
+std::optional<size_t> CommandInterpreter::getOptionHex(std::string_view name) const {
+
+    auto opt = getOption(name);
+    if (!opt) return std::nullopt;
+
+    size_t n;
+    auto hex = *opt;
+    auto begin = hex.data();
+    auto end = hex.data() + hex.size();
+    if (hex.starts_with("0x")) {
+        begin += 2;
+    }
+    else if (hex.ends_with("h")) {
+        end -= 1;
+    }
+    auto [ptr, errc] = std::from_chars(begin, end, n, 16);
+    if (errc != std::errc{} || ptr != end) {
+        throw std::runtime_error{"Cannot parse hex string, should be in the format 0xAAAA or AAAA or AAAAh"};
+    }
+    return n;
 }

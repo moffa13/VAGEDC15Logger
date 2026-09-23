@@ -24,6 +24,7 @@ public:
 	bool hasArgs() const;
 	std::optional<std::string_view> getCommand() const;
 	std::optional<std::string_view>  getOption(std::string_view name) const;
+	std::optional<size_t> getOptionHex(std::string_view name) const;
 private:
 	void makeArgs() const;
 	static std::string_view standardizeRemoveArg(std::string_view name);

@@ -245,7 +245,10 @@ TEST(CommandInterpreterTest, GetOptionNotPresent)
 	ci.addNeedsValue("file");
 
 	EXPECT_EQ(ci.hasOption("file"), false);
-	EXPECT_THROW(ci.getOption("file"), std::runtime_error);
+	//Doesn't throw anymore, returns nullopt
+	// Easier for option checking
+	//EXPECT_THROW(ci.getOption("file"), std::runtime_error);
+	EXPECT_EQ(ci.getOption("file"), std::nullopt);
 }
 
 TEST(CommandInterpreterTest, OptionNameWithAndWithoutDashes)

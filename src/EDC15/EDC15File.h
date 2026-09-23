@@ -20,11 +20,12 @@ public:
 	EDC15File(std::filesystem::path const& path);
 	std::map<uint16_t, uint16_t> getMessageToRamAddrFromMap();
 	void writeVagMessagesToFile(const std::filesystem::path& path);
+	static std::vector<uint8_t> readFile(const std::filesystem::path& path);
+	static constexpr size_t flashToECUOffset = 0x80000;
 protected:
 	std::vector<uint8_t> _flash;
 	void writeFile(const std::filesystem::path& path, const std::vector<uint8_t>& content);
 	bool isEmptyBlock(size_t addr, size_t len, uint8_t emptyByte);
-	static std::vector<uint8_t> readFile(const std::filesystem::path& path);
 private:
 	void writeTofile(uint32_t startAddr, std::vector<uint8_t> contents);
 	static std::vector<PatternByte> parsePattern(std::string_view pattern);
