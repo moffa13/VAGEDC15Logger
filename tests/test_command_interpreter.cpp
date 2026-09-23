@@ -348,3 +348,244 @@ TEST(CommandInterpreterTest, FreeArgsStableAcrossCalls)
 	EXPECT_EQ(ci.countFreeArgs(), ci.freeArgs().size());
 	EXPECT_EQ(ci.countOptArgs(), ci.optArgs().size());
 }
+
+TEST(CommandInterpreterTest, HexTestNormal)
+{
+
+	constexpr int argc = 4;
+	std::array < const char*, argc > argv = { "exe.exe", "log", "--addr", "0x1234F" };
+
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	ci.addNeedsValue("addr");
+
+	EXPECT_EQ(*ci.getOptionHex("addr"), 0x1234F);
+}
+
+TEST(CommandInterpreterTest, HexTestNo0X)
+{
+
+	constexpr int argc = 4;
+	std::array < const char*, argc > argv = { "exe.exe", "log", "--addr", "ABCD" };
+
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	ci.addNeedsValue("addr");
+
+	EXPECT_EQ(*ci.getOptionHex("addr"), 0xABCD);
+}
+
+TEST(CommandInterpreterTest, HexTestEndsWithH)
+{
+
+	constexpr int argc = 4;
+	std::array < const char*, argc > argv = { "exe.exe", "log", "--addr", "DEADh" };
+
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	ci.addNeedsValue("addr");
+
+	EXPECT_EQ(*ci.getOptionHex("addr"), 0xDEAD);
+}
+
+TEST(CommandInterpreterTest, HexTestMalformed)
+{
+
+	constexpr int argc = 4;
+	std::array < const char*, argc > argv = { "exe.exe", "log", "--addr", "0xDEADh" };
+
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(*ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestMalformed2)
+{
+
+	constexpr int argc = 4;
+	std::array < const char*, argc > argv = { "exe.exe", "log", "--addr", "hello" };
+
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(*ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestMalformed3)
+{
+
+	constexpr int argc = 4;
+	std::array < const char*, argc > argv = { "exe.exe", "log", "--addr", "0xhello" };
+
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(*ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestMalformed4)
+{
+
+	constexpr int argc = 4;
+	std::array < const char*, argc > argv = { "exe.exe", "log", "--addr", "0x" };
+
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(*ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestOnlyH)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "h" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestEmptyValue)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestTrailingGarbage)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "8C420XYZ" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestNegativeSign)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "-1234" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestOptionAbsent)
+{
+	constexpr int argc = 2;
+	std::array<const char*, argc> argv = { "exe.exe", "log" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_FALSE(ci.getOptionHex("addr").has_value());
+}
+
+TEST(CommandInterpreterTest, HexTestOptionWithoutValue)
+{
+	constexpr int argc = 3;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_FALSE(ci.getOptionHex("addr").has_value());
+}
+
+TEST(CommandInterpreterTest, HexTestOptionNotDeclared)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "0x1234" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestZero)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "0" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_EQ(*ci.getOptionHex("addr"), 0u);
+}
+
+TEST(CommandInterpreterTest, HexTestMaxValue)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "0xFFFFFFFFFFFFFFFF" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_EQ(*ci.getOptionHex("addr"), std::numeric_limits<size_t>::max());
+}
+
+TEST(CommandInterpreterTest, HexTestOverflow)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "0x1FFFFFFFFFFFFFFFF" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
+
+
+TEST(CommandInterpreterTest, HexTestLowercaseDigits)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "abcd" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_EQ(*ci.getOptionHex("addr"), 0xABCDu);
+}
+
+TEST(CommandInterpreterTest, HexTestUppercasePrefix)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "0X1234F" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
+
+TEST(CommandInterpreterTest, HexTestUppercaseHSuffix)
+{
+	constexpr int argc = 4;
+	std::array<const char*, argc> argv = { "exe.exe", "log", "--addr", "DEADH" };
+
+	CommandInterpreter ci{ argc, argv.data() };
+	ci.addNeedsValue("addr");
+
+	EXPECT_THROW(ci.getOptionHex("addr"), std::runtime_error);
+}
