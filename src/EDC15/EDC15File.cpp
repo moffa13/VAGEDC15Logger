@@ -10,6 +10,8 @@
 
 EDC15File::EDC15File(std::filesystem::path const& path) : _flash(readFile(path))
 {
+    if (_flash.size() != EDC15File::flashSize)
+        throw std::runtime_error{"Flash size for an EDC15 is wrong, error was thrown as a security measure."};
     _sizeAsWord = _flash.size() / 2;
 }
 
@@ -44,15 +46,33 @@ std::vector<PatternByte> EDC15File::parsePattern(std::string_view pattern)
     return out;
 }
 
-std::vector<size_t> EDC15File::findPatterns(std::string_view pattern, size_t from,
-    std::optional<size_t> to,
-    SearchDirection dir) const
+std::vector<PatternByte> EDC15File::containerToPatternByte(std::span<uint8_t> span)
+{
+    std::vector<PatternByte> bytes;
+    for (auto e : span)
+    {
+        bytes.emplace_back(e, false);
+    }
+    return bytes;
+}
+
+std::vector<size_t> EDC15File::findPatterns(
+    std::string_view pattern, size_t from, std::optional<size_t> to, SearchDirection dir
+) const
+{
+    auto pat = parsePattern(pattern);
+    return findPatterns(pat, from, to, dir);
+}
+
+std::vector<size_t> EDC15File::findPatterns(
+    const std::vector<PatternByte>& pat, size_t from, std::optional<size_t> to, SearchDirection dir
+) const
 {
     std::vector<size_t> positions;
     size_t startOffset{ from };
 
     while (startOffset < _flash.size()) {
-        auto pos = findPattern(pattern, startOffset, to, dir);
+        auto pos = findPattern(pat, startOffset, to, dir);
         if (pos) {
             positions.push_back(*pos);
             if (dir == SearchDirection::Forward) {
@@ -70,6 +90,14 @@ std::vector<size_t> EDC15File::findPatterns(std::string_view pattern, size_t fro
     return positions;
 }
 
+std::optional<size_t> EDC15File::findPattern(
+    std::string_view pattern, size_t from, std::optional<size_t> to, SearchDirection dir
+) const
+{
+    auto pat = parsePattern(pattern);
+    return findPattern(pat, from, to, dir);
+}
+
 /// <summary>
 /// Find a pattern from a position in byte and to an optional position.
 /// The resulting pattern positions are within the from<->to bounds.
@@ -79,11 +107,10 @@ std::vector<size_t> EDC15File::findPatterns(std::string_view pattern, size_t fro
 /// <param name="to"></param>
 /// <param name="dir"></param>
 /// <returns></returns>
-std::optional<size_t> EDC15File::findPattern(std::string_view pattern, size_t from,
-    std::optional<size_t> to,
-    SearchDirection dir) const
+std::optional<size_t> EDC15File::findPattern(
+    const std::vector<PatternByte>& pat, size_t from, std::optional<size_t> to, SearchDirection dir
+) const
 {
-    const auto pat = parsePattern(pattern);
     const size_t n = _flash.size();
 
 
@@ -207,12 +234,9 @@ std::map<uint16_t, uint16_t> EDC15File::getMessageToRamAddrFromMap() {
             }
             startOffset = pos + 1;
         }
-        
-
 
     throw std::logic_error{"No candidate for VAG message number translation found"};
    
-    
 }
 
 void EDC15File::writeVagMessagesToFile(const std::filesystem::path& path)
@@ -227,12 +251,5 @@ void EDC15File::writeVagMessagesToFile(const std::filesystem::path& path)
     for (const auto& [message, addr] : VAGMessagesToRamAddr) {
         file << std::format("{:04X} {:04X}\n", message, addr);
     }
-
-}
-
-void EDC15File::writeTofile(uint32_t startAddr, std::vector<uint8_t> contents)
-{
-
-    // yet to be implemented
 
 }

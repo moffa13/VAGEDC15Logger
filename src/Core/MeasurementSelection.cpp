@@ -4,6 +4,7 @@
 #include <unordered_set>
 #include <span>
 #include <string_view>
+#include <algorithm>
 
 MeasurementSelection::MeasurementSelection(const MeasurementCatalog& catalog, const std::span<const std::string_view> requestedNames) : _catalog(catalog)
 {
