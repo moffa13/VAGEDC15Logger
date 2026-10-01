@@ -1,8 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(VAGEDC15Logger LANGUAGES CXX)
 
-enable_testing()
-
 set(CMAKE_CXX_STANDARD 20) 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -28,12 +26,13 @@ add_compile_options(
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wpedantic>
 )
 
-
-
 add_subdirectory(src)
-add_subdirectory(app)
+
+if(PROJECT_IS_TOP_LEVEL)
+    add_subdirectory(app)
+endif()
 
 include(CTest)
-if(BUILD_TESTING)
-	add_subdirectory(tests)
+if(BUILD_TESTING AND PROJECT_IS_TOP_LEVEL)
+    add_subdirectory(tests)
 endif()
