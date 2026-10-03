@@ -35,6 +35,10 @@ FetchContent_MakeAvailable(VAGEDC15Lib)
 
 add_subdirectory(src)
 
+if(WIN32)
+    add_subdirectory(window_app_win)
+endif()
+
 if(PROJECT_IS_TOP_LEVEL)
     add_subdirectory(app)
 endif()
