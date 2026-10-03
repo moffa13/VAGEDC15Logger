@@ -4,7 +4,6 @@
 #include <vector>
 #include <optional>
 #include <string_view>
-#include <map>
 #include <span>
 #include <format>
 
@@ -208,48 +207,4 @@ uint16_t EDC15File::readWord(size_t pos) const {
 
     return (static_cast<uint16_t>(_flash[posBase + 1]) << 8) | _flash[posBase];
   
-}
-
-// Find the most important map that maps VAG message number to ram address
-std::map<uint16_t, uint16_t> EDC15File::getMessageToRamAddrFromMap() {
-    std::map<uint16_t, uint16_t> messageLink;
-    size_t startOffset{ 0 };
-
-
-        auto potentialPositions = findPatterns("XX XX 04 00 05 00 0B 00 0C", startOffset);
-
-        for (auto pos : potentialPositions) {
-
-            // Map size is a word so should be on an even address
-            if (pos % 2 != 0) { startOffset = pos + 1; continue; }
-
-            const size_t posWord = pos / 2;
-            size_t mapSize = readWord(posWord);
-
-            if (mapSize < 512 && _sizeAsWord >= posWord + 1 + mapSize * 2) {
-                for (size_t i{ posWord + 1 }; i < posWord + mapSize + 1; ++i) {
-                    messageLink[readWord(i)] = readWord(i + mapSize);
-                }
-                return messageLink;
-            }
-            startOffset = pos + 1;
-        }
-
-    throw std::logic_error{"No candidate for VAG message number translation found"};
-   
-}
-
-void EDC15File::writeVagMessagesToFile(const std::filesystem::path& path)
-{
-    std::ofstream file{ path, std::ios::out | std::ios::trunc };
-    if (!file) {
-        throw std::runtime_error{ std::format("Cannot open {}", path.string()) };
-    }
-
-    auto VAGMessagesToRamAddr = getMessageToRamAddrFromMap();
-
-    for (const auto& [message, addr] : VAGMessagesToRamAddr) {
-        file << std::format("{:04X} {:04X}\n", message, addr);
-    }
-
 }

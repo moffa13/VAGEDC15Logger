@@ -274,26 +274,6 @@ int main(int argc, char* argv[])
                 return returnCode;
 
             }
-            else if (interpreter.isCommand("write-ecu-config")) {
-
-                // Usage VAGEDC15Logger.exe write-ecu-config <binary_file>
-
-                if (interpreter.countFreeArgs() != 1) {
-                    printUsage("write-ecu-config takes exactly one argument: a binary file");
-                    return 1;
-                }
-
-                std::string outputFile = std::format("./{}", ECU_SPECIFIC_CONFIG_FILENAME);
-  
-                EDC15File edc15{ interpreter.freeArg(0)};
-
-                edc15.writeVagMessagesToFile(outputFile);
-
-                Logger::info("Config file successfully written next to VAGEDC15Logger.exe");
-                Logger::info("Please keep it there as it will be used for logging");
-
-                return 0;
-            }
             else if (interpreter.isCommand("list-pid")) {
                 MeasurementCatalog catalog{ CATALOG_FILENAME };
                 const auto& items = catalog.getCatalog();
@@ -481,7 +461,7 @@ void printUsage(std::string_view errorMessage) {
     Logger::print("  clear-dtc --interface <serial>                                  Clear ECU DTCs and show remaining ones");
     Logger::print("  diag      --interface <serial>  [--save]                        Find the best P3, P4 values (--save to save into config file)");
     Logger::print("  dump-ram  --interface <serial>                                  Dumps the whole ECU's RAM and put the file next to the executable");
-    Logger::print("  write-ecu-config <binary-file>                                  Write ecu-specific config");
+
 
     Logger::breakLine(1);
     Logger::print("Examples:");
@@ -496,5 +476,4 @@ void printUsage(std::string_view errorMessage) {
     Logger::print("  VAGEDC15Logger.exe diag --interface A6000001");
     Logger::print("  VAGEDC15Logger.exe diag --interface A6000001 --save");
     Logger::print("  VAGEDC15Logger.exe dump-ram --interface A6000001");
-    Logger::print("  VAGEDC15Logger.exe write-ecu-config 038906019NJ.bin");
 }
