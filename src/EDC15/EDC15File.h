@@ -30,7 +30,9 @@ protected:
 	std::vector<size_t> findPatterns(const std::vector<PatternByte>& pat, size_t from, std::optional<size_t> max = std::nullopt, SearchDirection dir = SearchDirection::Forward) const;
 	static std::vector<PatternByte> containerToPatternByte(std::span<uint8_t> span);
 	static std::vector<PatternByte> parsePattern(std::string_view pattern);
+	uint16_t readWordAligned(size_t pos) const;
 	uint16_t readWord(size_t pos) const;
+	void writeLittleEndian(size_t pos, uint16_t data);
 	std::size_t _sizeAsWord;
 private:
 	std::span<const uint8_t> getBlock(size_t addr, size_t len);

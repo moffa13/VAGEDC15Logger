@@ -197,9 +197,9 @@ void EDC15File::writeFile(const std::filesystem::path& path, const std::vector<u
     file.write(reinterpret_cast<const char*>(content.data()), content.size());
 }
 
-uint16_t EDC15File::readWord(size_t pos) const {
+uint16_t EDC15File::readWordAligned(size_t pos) const {
 
-    if (pos > _flash.size() / 2) {
+    if (pos >= _flash.size() / 2) {
         throw std::invalid_argument{std::format("Trying to access out of range address 0x{:05X} from file ", pos)};
     }
 
@@ -208,3 +208,26 @@ uint16_t EDC15File::readWord(size_t pos) const {
     return (static_cast<uint16_t>(_flash[posBase + 1]) << 8) | _flash[posBase];
   
 }
+
+uint16_t EDC15File::readWord(size_t pos) const {
+
+    if (pos + 2 > _flash.size()) {
+        throw std::invalid_argument{ std::format("Trying to access out of range address 0x{:05X} from file ", pos) };
+    }
+
+    return (static_cast<uint16_t>(_flash[pos + 1]) << 8) | _flash[pos];
+
+}
+
+void EDC15File::writeLittleEndian(size_t pos, uint16_t data)
+{
+    if (pos + 2 > _flash.size()) {
+        throw std::invalid_argument{
+            std::format("Trying to write at out of range address 0x{:05X}", pos)
+        };
+    }
+
+    _flash[pos] = static_cast<uint8_t>(data);
+    _flash[pos + 1] = static_cast<uint8_t>(data >> 8);
+}
+ 
