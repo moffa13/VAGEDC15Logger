@@ -26,7 +26,7 @@ file(READ ./message_numbers.txt CONTENT)
 file(WRITE ./message_numbers.h "inline constexpr char MESSAGE_NUMBERS_TXT_DATA[] = R\"RAW(${CONTENT})RAW\";\n")
 
 
-target_link_libraries(VAGEDC15Logger PRIVATE vagedc15loggercore)
+target_link_libraries(VAGEDC15Logger PRIVATE vagedc15loggercore vagedc15core)
 
 
 

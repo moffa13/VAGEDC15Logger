@@ -29,3 +29,5 @@ target_include_directories(vagedc15loggercore PUBLIC ./)
 if(WIN32)
 	target_link_libraries(vagedc15loggercore PRIVATE winmm)
 endif()
+
+target_link_libraries(vagedc15loggercore PRIVATE vagedc15core)
