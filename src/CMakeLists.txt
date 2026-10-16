@@ -6,18 +6,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_library(vagedc15loggercore STATIC
 	Core/Clock.cpp
-	Core/CommandInterpreter.cpp
-	Core/Config.cpp
 	Core/MeasurementSelection.cpp
-	Core/Utilities.cpp
 	EDC15/ECUReadRam.cpp
 	EDC15/DTC.cpp
 	EDC15/DummyECU.cpp
-	EDC15/EDC15File.cpp
 	EDC15/ECUMessageMapping.cpp
 	EDC15/MeasurementCatalog.cpp
 	Logging/CSVLogger.cpp
-	Logging/Logger.cpp
 	Protocol/Diagnostics.cpp
 	Protocol/ECUSession.cpp
 	Protocol/IKWP.cpp

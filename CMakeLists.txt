@@ -26,6 +26,13 @@ add_compile_options(
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wpedantic>
 )
 
+
+include(FetchContent)
+FetchContent_Declare(VAGEDC15Lib
+    GIT_REPOSITORY https://github.com/moffa13/VAGEDC15Lib.git
+    GIT_TAG main)
+FetchContent_MakeAvailable(VAGEDC15Lib)
+
 add_subdirectory(src)
 
 if(PROJECT_IS_TOP_LEVEL)
