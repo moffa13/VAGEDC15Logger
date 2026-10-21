@@ -64,7 +64,7 @@ void MeasurementCatalog::associateECUSpecificBranching(std::map<uint16_t, uint16
 
 		
 		if(!item.ramVariable) {
-			Logger::warning("'{}' ({}) has no matching ram variable in this ECU", item.boschName, item.description);
+			Logger::debug("'{}' ({}) has no matching ram variable in this ECU", item.boschName, item.description);
 		}
 	}
 
