@@ -4,10 +4,10 @@
 #include <windows.h>
 #endif
 
+#include "version.h"
 #include "Core/CommandInterpreter.h"
 #include "Core/Config.h"
 #include "Core/MeasurementSelection.h"
-#include "EDC15/EDC15File.h"
 #include "EDC15/ECUMessageMapping.h"
 #include "Logging/Logger.h"
 #include "Protocol/ProtocolException.h"
@@ -33,6 +33,7 @@
 #include <format>
 #include <chrono>
 #include <fstream>
+#include <string>
 
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
@@ -63,6 +64,25 @@ void createMessageNumberIfNotExists() {
     f.write(static_cast<const char*>(MESSAGE_NUMBERS_TXT_DATA), sizeof(MESSAGE_NUMBERS_TXT_DATA) - 1);
 }
 
+static void bannerLine(std::string_view text, size_t width = 49) {
+    size_t pad = text.size() < width ? (width - text.size()) / 2 : 0;
+    std::string line(pad, ' ');
+    line += text;
+    line.resize(width, ' ');
+    Logger::print("|" + line + "|");
+}
+
+static void printBanner() {
+    const std::string border = "+" + std::string(49, '-') + "+";
+    Logger::print(border);
+    bannerLine("VAGEDC15Logger  v" FILEVERSION_F);
+    bannerLine("Fast KWP2000 logger for Bosch EDC15");
+    bannerLine("");
+    bannerLine("by Moffa13 - moffa13.com");
+    Logger::print(border);
+    Logger::breakLine(1);
+}
+
 bool checkIfECUSupportsCustomHandler(kwp2000::CustomProtocol& customKWP2000) {
     try {
         customKWP2000.readRam(0x0000, 2);
@@ -81,9 +101,7 @@ int main(int argc, char* argv[])
     
     signal(SIGINT, sigINTHandler);
 
-    Logger::print("----------- Welcome to VAGEDC15Logger -----------");
-    Logger::print("        Created By Moffa13@moffa13.com           ");
-    Logger::breakLine(1);
+    printBanner();
 
     try {
 
