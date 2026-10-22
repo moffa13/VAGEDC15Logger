@@ -43,6 +43,22 @@ void FTDITransport::ensureOpen() const
 
 void FTDITransport::printDevices()
 {
+	auto devices = FTDITransport::devices();
+
+	Logger::print(std::format("Number of connected devices: {}", devices.size()));
+
+	size_t i{ 0 };
+	for (const auto& device : devices) {
+		Logger::print(std::format("{}: {}", i++, device));
+	}
+	
+}
+
+std::vector<std::string> FTDITransport::devices()
+{
+
+	std::vector<std::string> result{};
+
 
 	DWORD nbConnectedDevices;
 
@@ -54,10 +70,10 @@ void FTDITransport::printDevices()
 
 	check(status, "FT_ListDevices");
 
-	Logger::print(std::format("Number of connected devices: {}", nbConnectedDevices));
-
 	if (nbConnectedDevices == 0)
-		return;
+		return result;
+
+	result.reserve(nbConnectedDevices);
 
 	std::vector<std::array<char, 64>> devices(nbConnectedDevices);
 	std::vector<char*> ptrs(nbConnectedDevices);
@@ -86,9 +102,10 @@ void FTDITransport::printDevices()
 	
 	for (DWORD i = 0; i < nbConnectedDevices; i++)
 	{
-		Logger::print(std::format("{}: {}", i, ptrs[i]));
+		result.push_back(ptrs[i]);
 	}
 	
+	return result;
 
 }
 

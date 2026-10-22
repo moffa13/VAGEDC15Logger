@@ -3,6 +3,7 @@
 #include "ftdi/ftd2xx.h"
 
 #include <string>
+#include <vector>
 #include <stdexcept>
 
 inline UCHAR toFTDI(Parity p)
@@ -26,6 +27,7 @@ public:
     static void check(FT_STATUS status, std::string_view operation);
     void ensureOpen() const;
     static void printDevices();
+    static std::vector<std::string> devices();
     virtual bool open() override;
     virtual uint32_t read(uint8_t* data, size_t len) override;
     virtual uint32_t write(const uint8_t* data, size_t len) override;
