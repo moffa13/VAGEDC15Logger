@@ -315,9 +315,19 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 {
 
+	
+	// Translates DPP value into the current map (used for multimap)
+	if (measurement.boschName == "codeblock") {
+		measurement.useFactorOffset = false;
+		measurement.conversionTable[0x34] = "Codeblock 1 (map 1)";
+		measurement.conversionTable[0x36] = "Codeblock 1 (map 1)";
+		measurement.conversionTable[0x38] = "Codeblock 2 (map 2)";
+		measurement.conversionTable[0x39] = "Codeblock 2 (map 2)";
+		measurement.conversionTable[0x3C] = "Codeblock 3 (map 3)";
+		measurement.conversionInfo.unit = "";
+	}
 	// Special case of bit value e.g (0:brake, 3:brake switch, 6:clutch)
-
-	if (measurement.boschName == "xcmSCHALT1") {
+	else if (measurement.boschName == "xcmSCHALT1") {
 		measurement.useFactorOffset = false;
 		measurement.conversionTable[0] = "Bit: A/C";
 		measurement.conversionTable[3] = "Bit: Road speed sensor";
@@ -335,7 +345,7 @@ void MeasurementCatalog::setConversionInfos(Measurement& measurement)
 	}
 
 
-
+	
 	if (Utilities::contains(measurement.conversions, "xcdCARBN")) { // RPM
 		measurement.conversionInfo.factor = 1.0;
 		measurement.conversionInfo.offset = 0.0;

@@ -197,3 +197,4 @@
 0xE4E6 ; mrmADR_Neo ; xcdUMRN ; Upper engagement speed threshold - variable working speed
 0xE4E7 ; mrmADR_Nfe ; xcdUMRN ; Fixed working speed
 0xE4E8 ; mrmCAN_KLI ; xcdUMR1 ; Air conditioning status via CAN
+0xFAFB ; codeblock ; RAW ; Codeblock value (1,2,3)
