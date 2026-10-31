@@ -35,6 +35,8 @@ namespace ECUMessageMapping {
 		std::string line;
 		while (std::getline(in, line)) {
 
+			if (line.empty()) continue;
+
 			uint16_t messageNumber{ 0 };
 			uint16_t ramAddr{ 0 };
 

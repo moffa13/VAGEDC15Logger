@@ -34,6 +34,7 @@
 #include <chrono>
 #include <fstream>
 #include <string>
+#include <ranges>
 
 
 #define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
@@ -293,36 +294,43 @@ int main(int argc, char* argv[])
 
             }
             else if (interpreter.isCommand("list-pid")) {
-                MeasurementCatalog catalog{ CATALOG_FILENAME };
-                const auto& items = catalog.getCatalog();
-                if (!interpreter.hasArgs()) {
-                    size_t maxNameSize{ 0 };
-                    for (const auto& item : items) {
-                        size_t n{ item.boschName.size() };
-                        if (n > maxNameSize)
-                            maxNameSize = n;
-                    }
-                    for (const auto& item : items) {
-                        Logger::print("{:<{}}  {}", item.boschName, maxNameSize, item.description);
-                    }
-                    return 0;
-                }
-                else if (interpreter.hasOption("alias-only")) {
 
-                    size_t maxNameSize{ 0 };
-                    for (const auto& item : items) {
-                        size_t n{ Utilities::toString(item.aliases).size() };
-                        if (n > maxNameSize)
-                            maxNameSize = n;
-                    }
-                    for (const auto& item : items) {
-                        if(item.aliases.size() > 0)
-                            Logger::print("{:<{}}  {}", Utilities::toString(item.aliases), maxNameSize, item.description);
-                    }
-                    return 0;
+                const bool aliasOnly = interpreter.hasOption("alias-only");
+                const bool compatibleOnly = interpreter.hasOption("compatible-only");
+
+                MeasurementCatalog catalog{ CATALOG_FILENAME };
+
+                // If the user asks for only compatible pids, we need to load what the ECU supports
+                if (compatibleOnly) {
+                    auto assoc = ECUMessageMapping::read(ECU_SPECIFIC_CONFIG_FILENAME);
+                    catalog.associateECUSpecificBranching(assoc);
                 }
-                printUsage("list-pid takes no argument, or '--alias-only'");
-                return 1;                
+
+                const auto& items = catalog.getCatalog();
+
+                // get the name that we will show, either the aliases or the bosch name
+                auto nameOf = [&](const auto& item) -> std::string {
+                    return aliasOnly ? Utilities::toString(item.aliases) : std::string(item.boschName);    
+                };
+
+                auto shouldShow = [&](const auto& item) -> bool {
+                    if (compatibleOnly && !item.ramVariable.has_value()) return false;
+                    if (aliasOnly && item.aliases.empty()) return false;
+                    return true;
+                };
+
+                auto shown = items | std::views::filter(shouldShow);
+
+                auto sizes = shown | std::views::transform([&](const auto& it) -> size_t {
+                    return nameOf(it).size();
+                });
+
+                const size_t maxNameSize = std::ranges::empty(sizes) ? 0 : std::ranges::max(sizes);
+
+                for (const auto& item : shown)
+                    Logger::print("{:<{}}  {}", nameOf(item), maxNameSize, item.description);
+
+                return 0;
             }
             else if (interpreter.isCommand("dump-ram")) {
                 if (interpreter.countOptArgs() == 1 && interpreter.countFreeArgs() == 0) {
@@ -473,7 +481,7 @@ void printUsage(std::string_view errorMessage) {
     Logger::breakLine(1);
     Logger::print("Commands:");
     Logger::print("  list                                                            List all connected FTDI interfaces");
-    Logger::print("  list-pid  [--alias-only]                                        List all usable pids with their descriptions");
+    Logger::print("  list-pid  [--alias-only] [--compatible-only]                    List all usable pids with their descriptions");
     Logger::print("  log       --interface <serial>  [--file <file>] [variable...]   Log variables");
     Logger::print("  find-dtc  --interface <serial>                                  Find ECU DTCs");
     Logger::print("  clear-dtc --interface <serial>                                  Clear ECU DTCs and show remaining ones");
@@ -486,6 +494,7 @@ void printUsage(std::string_view errorMessage) {
     Logger::print("  VAGEDC15Logger.exe list");
     Logger::print("  VAGEDC15Logger.exe list-pid");
     Logger::print("  VAGEDC15Logger.exe list-pid --alias-only");
+    Logger::print("  VAGEDC15Logger.exe list-pid --alias-only --compatible-only");
     Logger::print("  VAGEDC15Logger.exe log --interface A6000001 dzmnmit anmWTF");
     Logger::print("  VAGEDC15Logger.exe log --interface A6000001 rpm coolant-temp");
     Logger::print("  VAGEDC15Logger.exe log --interface A6000001 --file test.csv dzmnmit anmWTF");

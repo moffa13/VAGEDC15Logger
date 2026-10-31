@@ -6,8 +6,8 @@
 namespace kwp2000 {
 
 	struct TimingParams {
-		static constexpr unsigned defaultP3 = 55;
-		static constexpr unsigned defaultP4 = 5;
+		static constexpr unsigned defaultP3 = 2;
+		static constexpr unsigned defaultP4 = 3;
 		unsigned P3 = defaultP3;
 		unsigned P4 = defaultP4;
 	};
