@@ -433,6 +433,7 @@ FodyWeavers.xsd
 # CMake
 build/
 out/
+CMakeUserPresets.json
 CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake
