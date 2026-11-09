@@ -1,10 +1,10 @@
-#include "Protocol.h"
 #include "Core/Clock.h"
-#include "Logging/Logger.h"
+#include "Protocol.h"
+#include "Protocol/ConnectionGuard.h"
 #include "Protocol/KWP1281/Block.h"
 #include "Protocol/KWP1281/Response.h"
 #include "Protocol/ProtocolException.h"
-#include "Protocol/ConnectionGuard.h"
+#include <vagedc15/Logging/Logger.h>
 
 #include <format>
 
@@ -33,6 +33,8 @@ namespace kwp1281 {
 		Response ecuIDResponse{ readBlocks(), Block::BlockTitleResp::ASCII };
 
 		_connected = true;
+
+		_ecuID = ecuIDResponse.asText();
 
 		return ecuIDResponse.asText();
 	}

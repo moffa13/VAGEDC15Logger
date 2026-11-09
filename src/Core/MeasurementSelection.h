@@ -1,10 +1,10 @@
 #pragma once
 #include "EDC15/MeasurementCatalog.h"
 #include <cstdint>
-#include <vector>
-#include <string>
 #include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 class MeasurementSelection {
 

@@ -1,7 +1,7 @@
 #include "console_input.h"
+#include <poll.h>
 #include <termios.h>
 #include <unistd.h>
-#include <poll.h>
 
 struct KeyboardPoller::Impl {
     termios old{};

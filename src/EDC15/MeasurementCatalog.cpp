@@ -1,10 +1,10 @@
 #include "EDC15/MeasurementCatalog.h"
-#include "Logging/Logger.h"
-#include "Core/Utilities.h"
+#include <charconv>
 #include <format>
 #include <fstream>
 #include <map>
-#include <charconv>
+#include <vagedc15/Core/Utilities.h>
+#include <vagedc15/Logging/Logger.h>
 
 
 /// <summary>
@@ -38,7 +38,12 @@ MeasurementCatalog::MeasurementCatalog(std::istream& stream)
 /// function throws.
 ///
 /// A measurement whose numbers are all absent from the map is not available on this ECU:
-/// its RAM variable is left empty and the entry is reported through the logger.
+/// its RAM variable is left empty and the entry is reported at debug level.
+///
+/// A message number of the map that matches no measurement of the catalog means the catalog
+/// is missing an entry that this ECU exposes; it is also reported at debug level.
+///
+/// The function can be called again with another map: previous associations are cleared first.
 /// </summary>
 /// <param name="association">The map that associates message->ramAddr</param>
 /// <exception cref="std::runtime_error">
@@ -46,28 +51,41 @@ MeasurementCatalog::MeasurementCatalog(std::istream& stream)
 /// </exception>
 void MeasurementCatalog::associateECUSpecificBranching(std::map<uint16_t, uint16_t> const& association)
 {
+	// Message numbers of the map that matched at least one catalog entry
+	std::unordered_set<uint16_t> matchedNumbers;
 
 	for (auto& item : _items) {
+
+		// Forget a previous association, so that calling this twice gives the same result
+		item.ramVariable.reset();
 
 		for (auto number : item.numbers) {
 
 			auto assocRes = association.find(number);
-			if (assocRes != association.end()) {
-				// Found a second ID that points to a different variable in the ECU, throw
-				if (item.ramVariable && assocRes->second != *(item.ramVariable)) {
-					throw std::runtime_error{std::format("The message IDs of bosch name '{}' point to at least two different ram variables (0x{:04X}) and (0x{:04X})",
-											item.boschName, assocRes->second, *(item.ramVariable))};
-				}
-				item.ramVariable = assocRes->second;
+			if (assocRes == association.end())
+				continue;
+
+			matchedNumbers.insert(number);
+
+			// Found a second ID that points to a different variable in the ECU, throw
+			if (item.ramVariable && assocRes->second != *item.ramVariable) {
+				throw std::runtime_error{ std::format("The message IDs of bosch name '{}' point to at least two different ram variables (0x{:04X}) and (0x{:04X})",
+										item.boschName, assocRes->second, *item.ramVariable) };
 			}
+			item.ramVariable = assocRes->second;
 		}
 
-		
-		if(!item.ramVariable) {
+		if (!item.ramVariable) {
 			Logger::debug("'{}' ({}) has no matching ram variable in this ECU", item.boschName, item.description);
 		}
 	}
 
+	// Reverse check: what the ECU exposes but the catalog doesn't know
+	for (const auto& [number, ramAddr] : association) {
+		if (!matchedNumbers.contains(number)) {
+			Logger::debug("VAG message {:04X} (ram 0x{:04X}) has no matching entry in the catalog", number, ramAddr);
+		}
+	}
 }
 
 /// <summary>
@@ -174,19 +192,19 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 
 	std::unordered_map<uint16_t, std::string> numberOwner;
 	std::string line;
-	size_t lineN{ 1 };
+	size_t i{ 0 };
 	while (std::getline(stream, line)) {
 
 		// Empty lines and commented lines
 		const auto trimmed = Utilities::trim(line);
-		if (trimmed.empty() || trimmed.front() == '#') { lineN++; continue; }
+		if (trimmed.empty() || trimmed.front() == '#') continue;
 
 
 		size_t idx;
 		auto splitLine = Utilities::split(line, ';');
 
 		if (splitLine.size() < 4) {
-			throw std::runtime_error{ std::format("Catalog file badly formatted at line {}, at least 4 elements needed.", lineN)};
+			throw std::runtime_error{ std::format("Catalog file badly formatted at line {}, at least 4 elements needed.", i)};
 		}
 
 
@@ -216,11 +234,6 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 			_byName[normalizedName] = idx;
 
 			measurement.boschName = Utilities::trim(splitLine[1]);
-
-			
-
-			
-
 
 			measurement.description = Utilities::trim(splitLine[3]);
 
@@ -276,7 +289,7 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 				const auto normalizedAlias = Utilities::normalize(Utilities::trim(alias));
 
 				if (normalizedAlias.empty()) {
-					throw std::invalid_argument{ std::format("Found empty alias or syntax error at line {}", lineN)};
+					throw std::invalid_argument{ std::format("Found empty alias or syntax error at line {}", i)};
 				}
 
 				// If the Measurement does not exist from a previous line e.g
@@ -294,14 +307,14 @@ void MeasurementCatalog::loadCatalog(std::istream& stream)
 						if (!inserted && measurementRef.boschName != _items[it->second].boschName) {
 							throw std::invalid_argument{ std::format(
 								"Alias '{}' of '{}' collides with '{}' (line {})",
-								normalizedAlias, measurementRef.boschName, _items[it->second].boschName, lineN) };
+								normalizedAlias, measurementRef.boschName, _items[it->second].boschName, i) };
 						}
 					}
 					
 				}
 			}
 		}
-		lineN++;
+		i++;
 	}
 }
 

@@ -1,10 +1,9 @@
 #include "MeasurementSelection.h"
-#include "Logging/Logger.h"
-
-#include <unordered_set>
+#include <algorithm>
 #include <span>
 #include <string_view>
-#include <algorithm>
+#include <unordered_set>
+#include <vagedc15/Logging/Logger.h>
 
 MeasurementSelection::MeasurementSelection(const MeasurementCatalog& catalog, const std::span<const std::string_view> requestedNames) : _catalog(catalog)
 {

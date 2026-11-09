@@ -1,7 +1,8 @@
 #include "ECUMessageMapping.h"
-
-#include <fstream>
 #include <format>
+#include <fstream>
+#include <vagedc15/Core/Exceptions.h>
+#include <vagedc15/Core/Utilities.h>
 
 namespace ECUMessageMapping {
 
@@ -20,7 +21,7 @@ namespace ECUMessageMapping {
 	std::map<uint16_t, uint16_t> read(const std::filesystem::path& path)
 	{
 		if (!std::filesystem::is_regular_file(path)) {
-			throw std::runtime_error{ std::format("The ECU-specific config file does not exist at {} location or is not a file", weakly_canonical(path).string()) };
+			throw vagedc15::FileNotFoundError{ std::format("The ECU-specific config file does not exist at {} location or is not a file", weakly_canonical(path).string()) };
 		}
 
 		std::ifstream catalogFile{ path, std::ios::in };
@@ -33,9 +34,13 @@ namespace ECUMessageMapping {
 		std::map<uint16_t, uint16_t> assoc;
 
 		std::string line;
+		size_t i{ 0 };
 		while (std::getline(in, line)) {
+			i++;
 
-			if (line.empty()) continue;
+			// Empty lines and commented lines
+			const auto trimmed = Utilities::trim(line);
+			if (trimmed.empty() || trimmed.front() == '#') continue;
 
 			uint16_t messageNumber{ 0 };
 			uint16_t ramAddr{ 0 };
@@ -43,13 +48,13 @@ namespace ECUMessageMapping {
 			// read the hex part (message number)
 			auto [ptr, err] = std::from_chars(line.data(), line.data() + 4, messageNumber, 16);
 			if (err != std::errc{} || ptr != line.data() + 4) {
-				throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
+				throw std::invalid_argument{ std::format("Error decoding hex value from str '{}' at line {}", line, i) };
 			}
 
 			// read the hex part (message number)
 			auto [ptr2, err2] = std::from_chars(line.data() + 5, line.data() + 9, ramAddr, 16);
 			if (err2 != std::errc{} || ptr2 != line.data() + 9) {
-				throw std::invalid_argument{ std::format("Error decoding hex value from str '{}'", line) };
+				throw std::invalid_argument{ std::format("Error decoding hex value from str '{}' at line {}", line, i) };
 			}
 
 			assoc[messageNumber] = ramAddr;

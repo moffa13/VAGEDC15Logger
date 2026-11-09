@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Transport/ITransport.h"
+#include "Core/Clock.h"
 #include "Protocol/KWP1281/Protocol.h"
 #include "Protocol/KWP2000/Protocol.h"
 #include "Protocol/ProtocolException.h"
-#include "Core/Clock.h"
+#include "Transport/ITransport.h"
 
 #include <memory>
 

@@ -1,4 +1,4 @@
-IDI_ICON1               ICON    "VAGEDC15Logger.ico"
+IDI_ICON1               ICON    "vagedc15Logger.ico"
 
 #include <windows.h>
 #include "version.h"

@@ -1,17 +1,17 @@
-#include "FTDITransport.h"
-#include "Logging/Logger.h"
 #include "ftdi/ftd2xx.h"
+#include "FTDITransport.h"
 #include "Transport/TransportException.h"
-#include <format>
-#include <string>
-#include <vector>
 #include <array>
+#include <format>
 #include <limits>
 #include <stdexcept>
+#include <string>
+#include <vagedc15/Logging/Logger.h>
+#include <vector>
 
 #ifdef __linux__
-#include <libusb-1.0/libusb.h>
 #include "Transport/linux/usb.h"
+#include <libusb-1.0/libusb.h>
 #endif
 
 FTDITransport::FTDITransport(std::string serialno, int baudRate) : _serialno(std::move(serialno)), _baudRate(baudRate), _handle(nullptr)

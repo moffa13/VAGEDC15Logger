@@ -1,6 +1,6 @@
 #pragma once
 #include "Transport/ITransport.h"
-#include "Logging/Logger.h"
+#include <vagedc15/Logging/Logger.h>
 #include "Protocol/KWP2000/CustomProtocol.h"
 #include "Protocol/ECUSession.h"
 #include <memory>

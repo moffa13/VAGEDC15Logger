@@ -1,8 +1,8 @@
 #pragma once
 
+#include "Block.h"
 #include "EDC15/DTC.h"
 #include "Protocol/IKWP.h"
-#include "Block.h"
 #include <string>
 
 namespace kwp1281 {
@@ -12,6 +12,7 @@ namespace kwp1281 {
 		Protocol(std::shared_ptr<ITransport> transport);
 		virtual ~Protocol();
 		std::string connect(uint8_t controllerAddress);
+		std::string_view getStoredEcuID() const { return _ecuID; }
 		virtual void disconnect() override;
 		std::string requestECUID();
 		std::vector<DTC> requestDTC();
@@ -28,7 +29,7 @@ namespace kwp1281 {
 		uint8_t readByteSendComplement();
 		void sendByteReadComplement(uint8_t byte);
 		void sendACKBlock();
-
+		std::string _ecuID;
 		uint8_t _count{ 0 };
 
 	};

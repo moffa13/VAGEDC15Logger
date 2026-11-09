@@ -1,6 +1,6 @@
 #pragma once
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
 
 enum class Parity { None, Odd, Even, Mark, Space };
 

@@ -1,10 +1,7 @@
 #pragma once
-
 #include "Transport/ITransport.h"
-
-#include <algorithm>
-#include <chrono>
 #include <array>
+#include <chrono>
 #include <cstdint>
 
 struct DummyECUConfig {

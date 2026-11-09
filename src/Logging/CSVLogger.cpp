@@ -1,9 +1,9 @@
 #include "CSVLogger.h"
 #include "EDC15/MeasurementCatalog.h"
-#include <sstream>
-#include <vector>
 #include <chrono>
 #include <format>
+#include <sstream>
+#include <vector>
 
 CSVLogger::CSVLogger(const std::filesystem::path& path, char separator, bool markerSupport) : _sep(separator), _path(path.string()), _markerSupport(markerSupport)
 {

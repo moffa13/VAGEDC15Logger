@@ -3,41 +3,44 @@
 #include <windows.h>
 #endif
 
-#include "version.h"
-#include "Core/CommandInterpreter.h"
-#include "Core/Config.h"
+#include "console_input.h"
 #include "Core/MeasurementSelection.h"
 #include "EDC15/ECUMessageMapping.h"
-#include "Logging/Logger.h"
-#include "Protocol/ProtocolException.h"
-#include "Transport/TransportException.h"
+#include "EDC15/ECUReadRam.h"
 #include "EDC15/MeasurementCatalog.h"
-#include "Protocol/ECUSession.h"
-#include "Protocol/KWP1281/Protocol.h"
-#include "Protocol/KWP2000/CustomProtocol.h"
-#include "Transport/FTDITransport.h"
-#include "Core/Utilities.h"
 #include "Logging/CSVLogger.h"
 #include "message_numbers.h"
 #include "Protocol/Diagnostics.h"
-#include "EDC15/ECUReadRam.h"
-#include "console_input.h"
-#include <atomic>
-#include <signal.h>
-#include <vector>
-#include <memory>
+#include "Protocol/ECUSession.h"
+#include "Protocol/KWP1281/Protocol.h"
+#include "Protocol/KWP2000/CustomProtocol.h"
+#include "Protocol/ProtocolException.h"
+#include "Transport/FTDITransport.h"
+#include "Transport/TransportException.h"
+#include "version.h"
 #include <algorithm>
-#include <string_view>
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <format>
-#include <chrono>
 #include <fstream>
-#include <string>
-#include <ranges>
+#include <fstream>
+#include <memory>
 #include <optional>
+#include <ranges>
+#include <signal.h>
+#include <string>
+#include <string_view>
+#include <vagedc15/Core/CommandInterpreter.h>
+#include <vagedc15/Core/Config.h>
+#include <vagedc15/Core/Exceptions.h>
+#include <vagedc15/Core/Utilities.h>
+#include <vagedc15/EDC15/EDC15File.h>
+#include <vagedc15/Logging/Logger.h>
+#include <vector>
 
 
-#define ECU_SPECIFIC_CONFIG_FILENAME "ecu_message_ram_mapping.txt"
+#define ECU_SPECIFIC_CONFIG_FILENAME_BASE "ecu_message_ram_mapping.txt"
 #define CONFIG_FILE "VAGEDC15Logger.cfg"
 #define CATALOG_FILENAME "message_numbers.txt"
 
@@ -91,6 +94,60 @@ namespace {
         return true;
     }
 
+    /// <summary>
+    /// Does its best to try finding the ECU specific file
+    /// First looks into the filename it's supposed to have (e.g ecu_message_ram_mapping_038906019NJ.txt)
+    /// If not, looks for any text file that can be parsed without error and containing the PN (in the comments)
+    /// If no file could be found, an error is thrown
+    /// </summary>
+    /// <param name="pn">The bosch partnumber</param>
+    /// <returns>A map of association name->ram</returns>
+    std::map<uint16_t, uint16_t> tryFindAndReadEcuSpecificFile(std::string_view pn) {
+        try {
+            Logger::info("Loading ECU specific file for {}", pn);
+            std::filesystem::path path{ ECU_SPECIFIC_CONFIG_FILENAME_BASE };
+            Utilities::addToPath(path, pn, '_');
+            return ECUMessageMapping::read(path);
+        }
+        catch (const vagedc15::FileNotFoundError&) {
+            
+            Logger::warning("ECU specific file not found, trying to load any txt file working...");
+            for (const auto& entry : std::filesystem::directory_iterator{ std::filesystem::current_path() }) {
+
+                // Any txt file between 1000 & 6000 bytes
+                if (entry.is_regular_file() && entry.path().extension() == ".txt" && entry.file_size() > 1000 && entry.file_size() < 6000) {
+                    
+
+                    std::ifstream f{ entry.path() };
+                    if (!f) continue;
+                    std::string line;
+
+                    while (std::getline(f, line)) {
+                        if (line.find(pn) != line.npos) {
+                            f.clear();
+                            f.seekg(0);
+                            try {
+                                auto assoc = ECUMessageMapping::parse(f);
+                                Logger::info("Found a working candidate, using assoc file {}", entry.path().string());
+                                return assoc;
+                            }
+                            catch (const std::exception& e) {
+                                Logger::error("{} references {} but could not be parsed: {}", entry.path().string(), pn, e.what());
+                                break;
+                            }
+                        }
+                    }
+
+               
+                }
+            }
+
+            throw std::runtime_error{ std::format("ECU specific file for PN {} not found, cannot continue.", pn) };
+            
+        }
+    }
+    
+
     const std::vector<CommandInterpreter::CommandSpec> specs{
         {
             .name = "list",
@@ -98,8 +155,9 @@ namespace {
         },
         {
             .name = "list-pid",
-            .flags = { "alias-only", "compatible-only" },
-            .freeArgsError = "list-pid takes no free argument, only '--alias-only' and '--compatible-only'",
+            .flags = { "alias-only", "compatible-only"},
+            .valued = {"assoc-file"},
+            .freeArgsError = "list-pid takes no free argument, only '--alias-only' and '--compatible-only' with '--assoc-file'",
         },
         {
             .name = "log",
@@ -236,28 +294,12 @@ int main(int argc, char* argv[])
             CSVLogger csvLogger{ filename, conf.readKey<char>("csv_separator", ','), true };
 
             MeasurementCatalog catalog{ CATALOG_FILENAME };
-            auto assoc = ECUMessageMapping::read(ECU_SPECIFIC_CONFIG_FILENAME);
-            catalog.associateECUSpecificBranching(assoc);
 
             // The variables named by the user
             const auto& logVariablesStr = interpreter.freeArgs();
 
-            MeasurementSelection logging{ catalog, logVariablesStr };
+            std::optional<MeasurementSelection> logging;
 
-            if (logging.empty()) {
-                Logger::error("None of the requested variables can be logged");
-                return 1;
-            }
-
-            csvLogger.writeNames(logging.names(), logging.measurements());
-            csvLogger.writeUnits(logging.measurements());
-
-            if (csvLogger.hasDerivedFilename()) {
-                Logger::warning("A new log file was created because the headers were not the same.");
-            }
-            else if (csvLogger.fileAlreadyExists()) {
-                Logger::warning("The log file already exists, appending to it.");
-            }
 
             ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi, timingParams) };
             kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
@@ -266,7 +308,7 @@ int main(int argc, char* argv[])
             bool shouldCloseError{ false };
 
 
-            auto first = [&]() {
+            auto first = [&]() -> void {
 
                 // Check that ECU supports our custom code
                 if (!checkIfECUSupportsCustomHandler(customKWP2000)) {
@@ -274,7 +316,35 @@ int main(int argc, char* argv[])
                     Logger::error("That means it has not been flashed with a custom binary that makes fast logging available.");
                     returnCode = 2;
                     shouldCloseError = true;
+                    return;
                 }
+
+                if (logging) return; // Init the MeasurementSelection
+
+                auto pn = EDC15File::getVAGPartnumber(kwpTransition.kwp1281().getStoredEcuID());
+                auto assoc = tryFindAndReadEcuSpecificFile(pn);
+
+                catalog.associateECUSpecificBranching(assoc);
+
+                logging.emplace(catalog, logVariablesStr);
+
+                if (logging->empty()) {
+                    Logger::error("None of the requested variables can be logged");
+                    shouldCloseError = true;
+                    returnCode = 1;
+                    return;
+                }
+
+                csvLogger.writeNames(logging->names(), logging->measurements());
+                csvLogger.writeUnits(logging->measurements());
+
+                if (csvLogger.hasDerivedFilename()) {
+                    Logger::warning("A new log file was created because the headers were not the same.");
+                }
+                else if (csvLogger.fileAlreadyExists()) {
+                    Logger::warning("The log file already exists, appending to it.");
+                }
+
 
             };
 
@@ -293,9 +363,9 @@ int main(int argc, char* argv[])
                 Logger::print("---------- Measuring values ----------");
                 Logger::breakLine(2);
 
-                Logger::print(Utilities::alignRow(logging.names(), logging.widths()));
+                Logger::print(Utilities::alignRow(logging->names(), logging->widths()));
 
-                customKWP2000.prepareLogVariables(logging.logVariables());
+                customKWP2000.prepareLogVariables(logging->logVariables());
 
                 auto lastResponse = std::chrono::steady_clock::now();
 
@@ -315,12 +385,12 @@ int main(int argc, char* argv[])
                     lastResponse = now;
 
                     // Formatted for the csv
-                    const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, logging.measurements());
+                    const auto responseConvertedNoUnit = catalog.rawToPhysicalValuesNoUnit(rawReponse, logging->measurements());
                     csvLogger.writeElements(responseConvertedNoUnit);
 
                     // Formatted for console output
-                    const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, logging.measurements());
-                    Logger::overlay(std::format("{} sample rate: {:.1f} Hz", Utilities::alignRow(responseHumanreadable, logging.widths()), responseFrequency));
+                    const auto responseHumanreadable = catalog.rawToPhysicalValues(rawReponse, logging->measurements());
+                    Logger::overlay(std::format("{} sample rate: {:.1f} Hz", Utilities::alignRow(responseHumanreadable, logging->widths()), responseFrequency));
                 }
 
             };
@@ -344,13 +414,23 @@ int main(int argc, char* argv[])
 
             const bool aliasOnly = interpreter.hasOption("alias-only");
             const bool compatibleOnly = interpreter.hasOption("compatible-only");
+            const auto assocFile = interpreter.getOption("assoc-file");
 
             MeasurementCatalog catalog{ CATALOG_FILENAME };
 
             // If the user asks for only compatible pids, we need to load what the ECU supports
             if (compatibleOnly) {
-                auto assoc = ECUMessageMapping::read(ECU_SPECIFIC_CONFIG_FILENAME);
+                if (!assocFile) {
+                    Logger::error("To show compatible PIDs, an association file is needed (e.g ecu_message_ram_mapping_038906019NJ.txt)");
+                    return 1;
+                }
+
+                auto assoc = ECUMessageMapping::read(*assocFile);
                 catalog.associateECUSpecificBranching(assoc);
+            }
+            else if (assocFile) {
+                Logger::error("The --assoc-file option should only be used with --compatible-only option");
+                return 1;
             }
 
             const auto& items = catalog.getCatalog();
@@ -392,7 +472,7 @@ int main(int argc, char* argv[])
                 return 2;
             }
 
-            auto stopPredicate = [&]() -> bool {return shouldClose; };
+            auto stopPredicate = [&]() -> bool { return shouldClose; };
 
 
             ECUReadRam::dumpRamToFile(kwpTransition, stopPredicate, "EDC15_ram.bin", 0x0000, 0x10000);

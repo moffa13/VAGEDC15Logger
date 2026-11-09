@@ -1,8 +1,6 @@
 #include "ECUSession.h"
-
 #include "Core/Clock.h"
-#include "Logging/Logger.h"
-
+#include <vagedc15/Logging/Logger.h>
 #include <memory>
 
 ECUSession::ECUSession(uint8_t controllerAddress, std::unique_ptr<kwp1281::Protocol> kwp1281, std::unique_ptr<kwp2000::Protocol> kwp2000) :

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Logging/Logger.h"
+#include <vagedc15/Logging/Logger.h>
 
 #ifdef _WIN32
 #include <Windows.h>

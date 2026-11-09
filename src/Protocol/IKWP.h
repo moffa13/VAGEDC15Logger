@@ -1,9 +1,9 @@
 #pragma once
 #include "Transport/ITransport.h"
 
-#include <memory>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 
 #define INIT_5_BAUD_WAKEUP_SYNC_BYTE 0x55
 

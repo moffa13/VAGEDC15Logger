@@ -1,8 +1,8 @@
 #include "CustomProtocol.h"
+#include "Protocol/ConnectionGuard.h"
 #include "Protocol/KWP2000/Message.h"
 #include "Protocol/ProtocolException.h"
-#include "Protocol/ConnectionGuard.h"
-#include "Logging/Logger.h"
+#include <vagedc15/Logging/Logger.h>
 
 namespace kwp2000 {
 	void CustomProtocol::prepareLogVariables(const std::vector<uint16_t>& addresses)

@@ -1,9 +1,9 @@
-#include "IKWP.h"
 #include "Core/Clock.h"
-#include "Protocol/Utilities.h"
-#include "Logging/Logger.h"
+#include "IKWP.h"
 #include "Protocol/ProtocolException.h"
+#include "Protocol/Utilities.h"
 #include <iostream>
+#include <vagedc15/Logging/Logger.h>
 
 IKWP::IKWP(std::shared_ptr<ITransport> transport) : _transport(std::move(transport)), _controllerAddress(1), _connected(false)
 {}
