@@ -1,5 +1,5 @@
 #include "usb.h"
-#include <libusb-1.0/libusb.h>
+#include <libusb.h>
 
 static bool isRightDeviceFromSerial(libusb_device* device, libusb_device_handle* device_handle, const std::string& serial){
     libusb_device_descriptor descriptor;

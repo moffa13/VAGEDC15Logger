@@ -246,6 +246,10 @@ csx/
 ecf/
 rcf/
 
+# MacOS
+
+.DS_Store
+
 # Windows Store app package directories and files
 AppPackages/
 BundleArtifacts/
