@@ -22,12 +22,42 @@ CSVLogger::CSVLogger(const std::filesystem::path& path, char separator, bool mar
     }
 }
 
+#include <version>
+#include <chrono>
+#include <ctime>
+#include <format>
+#include <fstream>
+#include <string>
+
 void CSVLogger::deriveNewFilename()
 {
-
     auto now = std::chrono::system_clock::now();
+    std::string ts;
+
+#if defined(__cpp_lib_chrono) && __cpp_lib_chrono >= 201907L
+    // C++20 time zones available
     auto local = std::chrono::current_zone()->to_local(now);
-    auto ts = std::format("{}.{:%d-%m-%y-%H-%M-%S}.csv", _path, std::chrono::floor<std::chrono::seconds>(local));
+    ts = std::format(
+        "{}.{:%d-%m-%y-%H-%M-%S}.csv",
+        _path,
+        std::chrono::floor<std::chrono::seconds>(local)
+    );
+#else
+    // Fallback for standard libraries without tz support (e.g. libc++)
+    std::time_t t = std::chrono::system_clock::to_time_t(now);
+    std::tm tm{};
+
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+
+    char buf[32];
+    std::strftime(buf, sizeof(buf), "%d-%m-%y-%H-%M-%S", &tm);
+    ts = _path + "." + buf + ".csv";
+#endif
+
     _file = std::fstream{ ts, std::ios::out | std::ios::trunc };
     _hasDerivedFilename = true;
 }

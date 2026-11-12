@@ -1,4 +1,5 @@
 #include "ECUMessageMapping.h"
+#include <charconv>
 #include <format>
 #include <fstream>
 #include <vagedc15/Core/Exceptions.h>
