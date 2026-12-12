@@ -8,9 +8,12 @@ optimization), and logs everything to a plain CSV file.
 This is achieved through a **custom KWP2000 service (`0x28`)**: C code compiled for the C166
 architecture and grafted into the ECU's KWP2000 dispatcher. Standard KWP1281 and KWP2000
 connections work on any stock ECU, but **anything past that requires the ECU to be flashed
-with the custom handler.**
+with the custom handler, see [VAGEDC15LoggerPatcher](https://github.com/moffa13/VAGEDC15LoggerPatcher).**
 
 The code relies almost exclusively on the C++ standard library. The only external dependencies are the FTDI D2XX library, libusb-1.0, and the Win32 API; plus GoogleTest for the unit tests.
+
+This is NOT a vibe-coded project. Some AI was used, but the research, the C code for the patch, the patcher and the logger were mostly done by hand.
+The project is released publicly so that anyone who needs it can benefit from it.
 
 ---
 
@@ -180,7 +183,7 @@ Two files are created next to the executable on first launch if they are not alr
 
 ## License
 
-TBD
+GNU General Public License v3.0
 
 ## Author
 
