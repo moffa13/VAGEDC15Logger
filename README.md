@@ -10,9 +10,13 @@ architecture and grafted into the ECU's KWP2000 dispatcher. Standard KWP1281 and
 connections work on any stock ECU, but **anything past that requires the ECU to be flashed
 with the custom handler, see [VAGEDC15LoggerPatcher](https://github.com/moffa13/VAGEDC15LoggerPatcher).**
 
-The code relies almost exclusively on the C++ standard library. The only external dependencies are the FTDI D2XX library, libusb-1.0, and the Win32 API; plus GoogleTest for the unit tests.
+The code relies almost exclusively on the C++ standard library. The only external dependencies
+are [VAGEDC15Lib](https://github.com/moffa13/VAGEDC15Lib), the FTDI D2XX library, libusb-1.0
+(only used to detach the kernel driver from the FTDI interface) and the Win32 API, plus
+GoogleTest for the unit tests.
 
-This is NOT a vibe-coded project. Some AI was used, but the research, the C code for the patch, the patcher and the logger were mostly done by hand.
+This is NOT a vibe-coded project. Some AI was used, but the research, the C code for the patch,
+the patcher and the logger were mostly done by hand.
 The project is released publicly so that anyone who needs it can benefit from it.
 
 ---
@@ -26,8 +30,16 @@ cmake -S . -B build
 cmake --build build
 ```
 
-Requires a compiler with `<format>` support: **GCC 13+**, Clang 17+, or MSVC 19.29+.
-Note that setting the C++ standard to 20 is not enough on GCC 11/12 — the standard is
+[VAGEDC15Lib](https://github.com/moffa13/VAGEDC15Lib) is pulled at configure time (CMake
+`FetchContent`), so Git access to that repository is required. To build against a local
+checkout instead of fetching it:
+
+```bash
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_VAGEDC15LIB=/path/to/VAGEDC15Lib
+```
+
+Requires a compiler with `<format>` support: **GCC 13+**, **Clang 17+** or **MSVC 19.29+**.
+Note that setting the C++ standard to 20 is not enough on GCC 11/12: the standard is
 supported, the header is not.
 
 To select a specific compiler (only works on a fresh build directory, as the choice is
@@ -42,7 +54,7 @@ The library lands in `build/src/` and the application in `build/app/`.
 
 ### Architecture
 
-The library does not depend on any transport layer — it talks through a generic `ITransport`
+The library does not depend on any transport layer. It talks through a generic `ITransport`
 interface, and the FTDI D2XX implementation lives in the application. This split keeps the
 protocol code unit-testable without hardware, and makes it easy to build several front-ends
 on top of the same core.
@@ -51,45 +63,48 @@ on top of the same core.
 
 ## Linux permissions
 
-Rather than running as root:
-
-The user should be allowed to communicate with the ftdi vendor.
-For that, a rule needs to be added to /etc/udev/rules.d.
-
-You can run the script below to automatically add the rule
+To use the adapter without root, your user needs access to FTDI devices through a udev rule.
+The script below installs it in `/etc/udev/rules.d`:
 
 ```bash
 sudo ./apply_usb_rights.sh
 ```
 
-Then unplug/replug. Make sure your user is in `plugdev` (`groups`), and log out and back in
-if you had to add it.
+Then unplug and replug the adapter. Make sure your user is in the `plugdev` group (`groups`),
+and log out and back in if you had to add it.
 
 ---
 
 ## Usage
 
-```
+```text
+./VAGEDC15Logger <command> [options]
+
 Commands:
-  list                                          List all connected FTDI interfaces
-  list-pid [alias-only]                         List all usable pids with their descriptions
-  log <serial> [--file <file>] [variable...]    Log variables
-  write-ecu-config <binary-file>                Write ecu-specific config
+  list                                                            List all connected FTDI interfaces
+  list-pid  [--alias-only] [--compatible-only --assoc-file <file>] List all usable pids with their descriptions
+  log       --interface <serial> [--file <file>] <variable...>    Log variables
+  find-dtc  --interface <serial>                                  Find ECU DTCs
+  clear-dtc --interface <serial>                                  Clear ECU DTCs and show remaining ones
+  diag      --interface <serial> [--save]                         Find the best P3, P4 values
+  dump-ram  --interface <serial>                                  Dump the whole ECU RAM to a file
 ```
 
 ### 1. Generate the ECU configuration
 
 Every EDC15 software version stores its measurement variables at different RAM addresses, so
-the tool has to learn your specific ECU's layout first. It extracts this from your ROM dump:
+the tool has to learn your specific ECU's layout first. It extracts this from your ROM dump,
+using the patcher program:
 
 ```bash
-./VAGEDC15Logger write-ecu-config 038906019NJ.bin
+./VAGEDC15LoggerPatcher write-ecu-config 038906019NJ.bin
 ```
 
-This produces **`ecu_message_ram_mapping.txt`**, the measurement number to RAM address table
-read straight out of the binary. It is what lets the logger ask the custom `0x28` handler for
-the right addresses — without it, the tool has no idea where anything lives in your ECU's
-memory.
+This produces **`ecu_message_ram_mapping_<part number>.txt`** (for example
+`ecu_message_ram_mapping_038906019NJ.txt`, where `038906019NJ` is the Bosch part number): the
+measurement number to RAM address table read straight out of the binary. It is what lets the
+logger ask the custom `0x28` handler for the right addresses. Without it, the tool has no idea
+where anything lives in your ECU's memory.
 
 The file is specific to the binary it was generated from. Flash a different software version
 and you need to regenerate it.
@@ -101,27 +116,30 @@ and you need to regenerate it.
 ```
 
 Lists every connected FTDI device with its serial number. You will need that serial for the
-`log` command.
+`--interface` option of the other commands.
 
 ### 3. See what you can log
 
 ```bash
-./VAGEDC15Logger list-pid              # Bosch numbers with their descriptions
-./VAGEDC15Logger list-pid --alias-only   # just the friendly aliases
+./VAGEDC15Logger list-pid                  # Bosch short names with their descriptions
+./VAGEDC15Logger list-pid --alias-only     # just the friendly aliases
+./VAGEDC15Logger list-pid --compatible-only --assoc-file ecu_message_ram_mapping_038906019NJ.txt
+                                           # only the variables available on your ECU
 ```
 
 Both the aliases and the descriptions come from `message_numbers.txt`. That file is written
 out from a default catalogue embedded in the executable, but **only if it does not already
-exist** — after that it is yours to edit. Rename an alias, reword a description, add your own:
-the tool reads whatever is in the file.
+exist**. After that it is yours to edit: rename an alias, reword a description, add your own.
+The tool reads whatever is in the file.
 
 Two rules apply when it is loaded:
 
 - An alias may not be named after a Bosch short name. Doing so is an error rather than a
   silent override, so a variable always resolves to exactly one thing.
-- Two aliases can not point to two different Bosch short names.
-- Names are normalised, so matching is case-insensitive — `dzmNmit`, `dzmnmit` and `DZMNMIT`
-  are the same variable.
+- The same alias cannot point to two different Bosch short names.
+
+Names are normalised, so matching is case-insensitive: `dzmNmit`, `dzmnmit` and `DZMNMIT`
+are the same variable.
 
 Variables can therefore be referenced either by their Bosch short name (`dzmnmit`, `anmWTF`)
 or by an alias. The defaults are:
@@ -154,10 +172,10 @@ or by an alias. The defaults are:
 ```bash
 ./VAGEDC15Logger log --interface A6000001 dzmnmit anmWTF
 ./VAGEDC15Logger log --interface A6000001 rpm coolant-temp
-./VAGEDC15Logger log --interface A6000001 --file test.csv rpm coolant-temp
+./VAGEDC15Logger log --interface A6000001 --file test.csv dzmnmit anmWTF
 ```
 
-The first argument is the FTDI serial from `list`.
+`--interface` takes the FTDI serial from `list`. At least one variable is required.
 
 **`--file` is what creates the CSV.** Without it, the tool warns you that nothing will be
 written and logs to the console only.
@@ -165,19 +183,36 @@ written and logs to the console only.
 Two things worth knowing about the CSV:
 
 - **Session events are recorded in the log itself.** If the ECU drops the connection, or a log
-  is resumed, it is written into the file — so a gap in the data always has a visible cause.
+  is resumed, it is written into the file, so a gap in the data always has a visible cause.
 - **Changing the logged variables starts a new file.** If you point `--file` at an existing log
   but ask for a different set of variables, the tool creates a separate file with the date
   appended to the original name, rather than writing mismatched columns into the same CSV.
+
+### Other commands
+
+```bash
+./VAGEDC15Logger find-dtc --interface A6000001
+./VAGEDC15Logger clear-dtc --interface A6000001
+./VAGEDC15Logger diag --interface A6000001
+./VAGEDC15Logger diag --interface A6000001 --save
+./VAGEDC15Logger dump-ram --interface A6000001
+```
+
+- **`find-dtc`** reads the fault codes stored in the ECU.
+- **`clear-dtc`** clears them, then shows the ones that are still present.
+- **`diag`** finds the best P3 and P4 timing values for your ECU and adapter. With `--save`,
+  they are written to `VAGEDC15Logger.cfg` and used from then on.
+- **`dump-ram`** dumps the whole ECU RAM to a file next to the executable.
 
 ### Generated files
 
 Two files are created next to the executable on first launch if they are not already present:
 
-- **`message_numbers.txt`** — the measurement catalogue: Bosch short names, aliases and
-  descriptions. Extracted from the defaults built into the executable on first run, then fully
+- **`message_numbers.txt`**: the measurement catalogue (Bosch short names, aliases and
+  descriptions). Extracted from the defaults built into the executable on first run, then fully
   user-editable. Delete it to get the stock version back.
-- **`VAGEDC15Logger.cfg`** — the application's own settings.
+- **`VAGEDC15Logger.cfg`**: the application's own settings, including the P3/P4 values saved
+  by `diag --save`.
 
 ---
 
