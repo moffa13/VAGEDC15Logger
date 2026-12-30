@@ -37,6 +37,7 @@ add_subdirectory(src)
 
 if(PROJECT_IS_TOP_LEVEL)
     add_subdirectory(app)
+    add_subdirectory(server)
 endif()
 
 include(CTest)

@@ -55,7 +55,7 @@ The library lands in `build/src/` and the application in `build/app/`.
 ### Architecture
 
 The library does not depend on any transport layer. It talks through a generic `ITransport`
-interface, and the FTDI D2XX implementation lives in the application. This split keeps the
+interface, and the FTDI D2XX implementation lives outside of it. This split keeps the
 protocol code unit-testable without hardware, and makes it easy to build several front-ends
 on top of the same core.
 
@@ -81,13 +81,14 @@ and log out and back in if you had to add it.
 ./VAGEDC15Logger <command> [options]
 
 Commands:
-  list                                                            List all connected FTDI interfaces
-  list-pid  [--alias-only] [--compatible-only --assoc-file <file>] List all usable pids with their descriptions
-  log       --interface <serial> [--file <file>] <variable...>    Log variables
-  find-dtc  --interface <serial>                                  Find ECU DTCs
-  clear-dtc --interface <serial>                                  Clear ECU DTCs and show remaining ones
-  diag      --interface <serial> [--save]                         Find the best P3, P4 values
-  dump-ram  --interface <serial>                                  Dump the whole ECU RAM to a file
+  list                                                                     List all connected FTDI interfaces
+  list-pid         [--alias-only] [--compatible-only --assoc-file <file>]  List all usable pids with their descriptions
+  log              --interface <serial> [--file <file>] <variable...>      Log variables
+  find-dtc         --interface <serial>                                    Find ECU DTCs
+  clear-dtc        --interface <serial>                                    Clear ECU DTCs and show remaining ones
+  diag             --interface <serial> [--save]                           Find the best P3, P4 values
+  dump-ram         --interface <serial>                                    Dump the whole ECU RAM to a file
+  change-codeblock --interface <serial> <A|B|C>                            Change the current codeblock until the ECU resets
 ```
 
 ### 1. Generate the ECU configuration
@@ -101,7 +102,7 @@ using the patcher program:
 ```
 
 This produces **`ecu_message_ram_mapping_<part number>.txt`** (for example
-`ecu_message_ram_mapping_038906019NJ.txt`, where `038906019NJ` is the Bosch part number): the
+`ecu_message_ram_mapping_038906019NJ.txt`, where `038906019NJ` is the VAG part number): the
 measurement number to RAM address table read straight out of the binary. It is what lets the
 logger ask the custom `0x28` handler for the right addresses. Without it, the tool has no idea
 where anything lives in your ECU's memory.
@@ -196,13 +197,19 @@ Two things worth knowing about the CSV:
 ./VAGEDC15Logger diag --interface A6000001
 ./VAGEDC15Logger diag --interface A6000001 --save
 ./VAGEDC15Logger dump-ram --interface A6000001
+./VAGEDC15Logger change-codeblock --interface A6000001 B
 ```
 
 - **`find-dtc`** reads the fault codes stored in the ECU.
 - **`clear-dtc`** clears them, then shows the ones that are still present.
 - **`diag`** finds the best P3 and P4 timing values for your ECU and adapter. With `--save`,
   they are written to `VAGEDC15Logger.cfg` and used from then on.
-- **`dump-ram`** dumps the whole ECU RAM to a file next to the executable.
+- **`dump-ram`** dumps the whole ECU RAM to a file next to the executable. Requires the custom
+  handler.
+- **`change-codeblock`** switches the ECU to codeblock `A`, `B` or `C` (case-insensitive).
+  Requires a binary patched with a version of the custom handler that supports this command.
+  The change is not saved: the ECU goes back to its own codeblock after a reset. 
+  Make sure the target codeblock contains valid maps.
 
 ### Generated files
 

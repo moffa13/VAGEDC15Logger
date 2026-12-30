@@ -1,5 +1,4 @@
 cmake_minimum_required(VERSION 3.20)
-project(VAGEDC15Logger LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,13 +7,15 @@ set(THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/../Third-Party")
 
 add_executable(VAGEDC15Logger
     VAGEDC15Logger.cpp
-    Transport/FTDITransport.cpp
+    ${PROJECT_SOURCE_DIR}/common/Transport/FTDITransport.cpp
     version.h
 )
 
 target_include_directories(
     VAGEDC15Logger
-    PRIVATE .
+    PRIVATE 
+    .
+    ${PROJECT_SOURCE_DIR}/common 
 )
 
 if(WIN32)
@@ -22,7 +23,7 @@ if(WIN32)
     target_sources(
         VAGEDC15Logger
         PRIVATE
-            console_input_win.cpp
+            ${PROJECT_SOURCE_DIR}/common/console_input_win.cpp
             VAGEDC15Logger.rc
     )
 
@@ -50,8 +51,8 @@ else()
     target_sources(
         VAGEDC15Logger
         PRIVATE
-            Transport/linux/usb.cpp
-            console_input_posix.cpp
+            ${PROJECT_SOURCE_DIR}/common/Transport/linux/usb.cpp
+            ${PROJECT_SOURCE_DIR}/common/console_input_posix.cpp
     )
 
     # D2XX headers are the same on Linux and macOS
@@ -89,11 +90,11 @@ endif()
 # Embed message_numbers.txt as a header, regenerated when the file changes
 set_property(
     DIRECTORY
-    APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS message_numbers.txt
+    APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/common/message_numbers.txt
 )
-file(READ message_numbers.txt CONTENT)
+file(READ ${PROJECT_SOURCE_DIR}/common/message_numbers.txt CONTENT)
 file(
-    WRITE message_numbers.h
+    WRITE ${PROJECT_SOURCE_DIR}/common/message_numbers.h
     "inline constexpr char MESSAGE_NUMBERS_TXT_DATA[] = R\"RAW(${CONTENT})RAW\";\n"
 )
 

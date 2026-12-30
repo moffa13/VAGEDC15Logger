@@ -20,6 +20,7 @@
 #include "version.h"
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -110,13 +111,13 @@ namespace {
             return ECUMessageMapping::read(path);
         }
         catch (const vagedc15::FileNotFoundError&) {
-            
+
             Logger::warning("ECU specific file not found, trying to load any txt file working...");
             for (const auto& entry : std::filesystem::directory_iterator{ std::filesystem::current_path() }) {
 
                 // Any txt file between 1000 & 6000 bytes
                 if (entry.is_regular_file() && entry.path().extension() == ".txt" && entry.file_size() > 1000 && entry.file_size() < 6000) {
-                    
+
 
                     std::ifstream f{ entry.path() };
                     if (!f) continue;
@@ -138,15 +139,35 @@ namespace {
                         }
                     }
 
-               
+
                 }
             }
 
             throw std::runtime_error{ std::format("ECU specific file for PN {} not found, cannot continue.", pn) };
-            
+
         }
     }
-    
+
+
+    /// <summary>
+    /// Parse the codeblock letter given by the user (case insensitive)
+    /// </summary>
+    /// <param name="str">The user input</param>
+    /// <returns>The codeblock, or nullopt if it is not A, B or C</returns>
+    std::optional<kwp2000::CODEBLOCK> parseCodeblock(std::string_view str) {
+        if (str.size() != 1) return std::nullopt;
+
+        switch (std::toupper(static_cast<unsigned char>(str[0]))) {
+        case 'A':
+            return kwp2000::CODEBLOCK::CODEBLOCK_1;
+        case 'B':
+            return kwp2000::CODEBLOCK::CODEBLOCK_2;
+        case 'C':
+            return kwp2000::CODEBLOCK::CODEBLOCK_3;
+        default:
+            return std::nullopt;
+        }
+    }
 
     const std::vector<CommandInterpreter::CommandSpec> specs{
         {
@@ -155,8 +176,8 @@ namespace {
         },
         {
             .name = "list-pid",
-            .flags = { "alias-only", "compatible-only"},
-            .valued = {"assoc-file"},
+            .flags = { "alias-only", "compatible-only" },
+            .valued = { "assoc-file" },
             .freeArgsError = "list-pid takes no free argument, only '--alias-only' and '--compatible-only' with '--assoc-file'",
         },
         {
@@ -186,6 +207,13 @@ namespace {
             .name = "dump-ram",
             .valued = { "interface" },
             .freeArgsError = "dump-ram takes no free argument, only '--interface <serial>'",
+        },
+        {
+            .name = "change-codeblock",
+            .valued = { "interface" },
+            .minFreeArgs = 1,
+            .maxFreeArgs = 1,
+            .freeArgsError = "change-codeblock takes exactly one argument: A, B or C",
         },
     };
 }
@@ -346,16 +374,16 @@ int main(int argc, char* argv[])
                 }
 
 
-            };
+                };
 
             auto retry = [&]() {
                 Logger::breakLine(1);
                 csvLogger.warnConnectionLost();
-            };
+                };
 
             auto stopPredicate = [&]() -> bool {
                 return shouldClose || shouldCloseError;
-            };
+                };
 
             auto action = [&]() {
 
@@ -372,10 +400,17 @@ int main(int argc, char* argv[])
                 while (!stopPredicate()) {
 
                     auto pressed = kbp.poll();
-                    if (pressed && std::tolower(*pressed) == 'm') {
-                        csvLogger.addPendingMarker();
-                        Logger::overlay("Marker added");
-                        Logger::breakLine(1);
+                    if (pressed) {
+                        char lc = std::tolower(*pressed);
+                        if(lc == 'm') {
+                            csvLogger.addPendingMarker();
+                            Logger::overlay("Marker added");
+                            Logger::breakLine(1);
+                        }
+                        else if (lc == 'a' || lc == 'b' || lc == 'c') {
+                            const auto codeblock = parseCodeblock(std::string{ lc });
+                            customKWP2000.changeCodeblock(*codeblock);
+                        }
                     }
 
                     const auto rawReponse = customKWP2000.customLogRead();
@@ -393,7 +428,7 @@ int main(int argc, char* argv[])
                     Logger::overlay(std::format("{} sample rate: {:.1f} Hz", Utilities::alignRow(responseHumanreadable, logging->widths()), responseFrequency));
                 }
 
-            };
+                };
 
 
             int configMaxRetry{ std::max(conf.readKey<int>("max_retry_connection", 5), 5) };
@@ -438,19 +473,19 @@ int main(int argc, char* argv[])
             // get the name that we will show, either the aliases or the bosch name
             auto nameOf = [&](const auto& item) -> std::string {
                 return aliasOnly ? Utilities::toString(item.aliases) : std::string(item.boschName);
-            };
+                };
 
             auto shouldShow = [&](const auto& item) -> bool {
                 if (compatibleOnly && !item.ramVariable.has_value()) return false;
                 if (aliasOnly && item.aliases.empty()) return false;
                 return true;
-            };
+                };
 
             auto shown = items | std::views::filter(shouldShow);
 
             auto sizes = shown | std::views::transform([&](const auto& it) -> size_t {
                 return nameOf(it).size();
-            });
+                });
 
             const size_t maxNameSize = std::ranges::empty(sizes) ? 0 : std::ranges::max(sizes);
 
@@ -478,6 +513,46 @@ int main(int argc, char* argv[])
             ECUReadRam::dumpRamToFile(kwpTransition, stopPredicate, "EDC15_ram.bin", 0x0000, 0x10000);
 
             Logger::info("Ram successfully dumped from 0x0000 to 0x10000");
+
+            return 0;
+        }
+        else if (interpreter.isCommand("change-codeblock")) {
+
+            // VAGEDC15Logger.exe change-codeblock --interface <serial> <A|B|C>
+
+            const std::string codeblockStr{ interpreter.freeArgs()[0] };
+            const auto codeblock = parseCodeblock(codeblockStr);
+
+            if (!codeblock) {
+                printUsage(std::format("Invalid codeblock '{}', expected A, B or C", codeblockStr));
+                return 1;
+            }
+
+            ECUSession kwpTransition{ 0x01, std::make_unique<kwp1281::Protocol>(ftdi), std::make_unique<kwp2000::CustomProtocol>(ftdi, timingParams) };
+            kwp2000::CustomProtocol& customKWP2000 = static_cast<kwp2000::CustomProtocol&>(kwpTransition.kwp2000());
+            kwpTransition.connectKWP2000();
+
+            // Check that ECU supports our custom code
+            if (!checkIfECUSupportsCustomHandler(customKWP2000)) {
+                Logger::error("Your ECU returned an error message trying to access custom handlers.");
+                Logger::error("It has not been flashed with a custom binary that supports custom commands.");
+                return 2;
+            }
+
+            try {
+                customKWP2000.changeCodeblock(*codeblock);
+            }
+            catch (const ProtocolException& e) {
+                if (e.name != ProtocolException::ExceptionName::ERROR_RETURNED) throw;
+
+                // Older patches do not know this sub command
+                Logger::error("The ECU refused to change the codeblock: {}", e.what());
+                Logger::error("Its patch may be too old, try patching the binary again.");
+                return 2;
+            }
+
+            // The ECU answers before switching its DPPs, so this only confirms the request
+            Logger::info("ECU accepted the change to codeblock {}", codeblockStr);
 
             return 0;
         }
@@ -566,7 +641,7 @@ int main(int argc, char* argv[])
     }
 }
 
-namespace{
+namespace {
     void printUsage(std::string_view errorMessage) {
 
         if (!errorMessage.empty()) {
@@ -584,6 +659,7 @@ namespace{
         Logger::print("  diag      --interface <serial>  [--save]                        Find the best P3, P4 values (--save to save into config file)");
         Logger::print("  dump-ram  --interface <serial>                                  Dumps the whole ECU's RAM and put the file next to the executable");
 
+        Logger::print("  change-codeblock --interface <serial> <A|B|C>                   Change the ECU's current codeblock until it resets");
 
         Logger::breakLine(1);
         Logger::print("Examples:");
@@ -599,5 +675,6 @@ namespace{
         Logger::print("  VAGEDC15Logger.exe diag --interface A6000001");
         Logger::print("  VAGEDC15Logger.exe diag --interface A6000001 --save");
         Logger::print("  VAGEDC15Logger.exe dump-ram --interface A6000001");
+        Logger::print("  VAGEDC15Logger.exe change-codeblock --interface A6000001 B");
     }
 }

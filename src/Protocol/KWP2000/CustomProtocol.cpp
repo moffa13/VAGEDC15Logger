@@ -134,5 +134,27 @@ namespace kwp2000 {
 
 	}
 
+	void CustomProtocol::changeCodeblock(CODEBLOCK cdb)
+	{
+	
+		ConnectionGuard g{ _connected };
+		Message changeCdbMessage{};
+		Message recv;
+
+
+		changeCdbMessage.format = 0x80;
+		changeCdbMessage.sid = 0x28;
+
+		// Sub command to change current codeblock
+		changeCdbMessage.data.push_back(0x05);
+
+		changeCdbMessage.data.push_back(static_cast<uint8_t>(cdb));
+
+
+		recv = sendReceive(changeCdbMessage);
+
+		g.commit();
+	}
+
 }
 
