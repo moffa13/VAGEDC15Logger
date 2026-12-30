@@ -83,7 +83,7 @@ else()
 
     # D2XX headers are the same on Linux and macOS
     target_include_directories(
-        VAGEDC15Logger
+        VAGEDC15LoggerServer
         SYSTEM PRIVATE "${THIRD_PARTY}/include/linux"
     )
 
