@@ -43,6 +43,22 @@ void FTDITransport::ensureOpen() const
 
 void FTDITransport::printDevices()
 {
+	auto devices = FTDITransport::devices();
+
+	Logger::print(std::format("Number of connected devices: {}", devices.size()));
+
+	size_t i{ 0 };
+	for (const auto& device : devices) {
+		Logger::print(std::format("{}: {}", i++, device));
+	}
+
+}
+
+std::vector<std::string> FTDITransport::devices()
+{
+
+	std::vector<std::string> result{};
+
 
 	DWORD nbConnectedDevices;
 
@@ -54,10 +70,10 @@ void FTDITransport::printDevices()
 
 	check(status, "FT_ListDevices");
 
-	Logger::print(std::format("Number of connected devices: {}", nbConnectedDevices));
-
 	if (nbConnectedDevices == 0)
-		return;
+		return result;
+
+	result.reserve(nbConnectedDevices);
 
 	std::vector<std::array<char, 64>> devices(nbConnectedDevices);
 	std::vector<char*> ptrs(nbConnectedDevices);
@@ -75,53 +91,54 @@ void FTDITransport::printDevices()
 	);
 
 #ifdef __linux__
-    // FT_INVALID_HANDLE if not sudo
-    if(status == 2){
-        throw TransportException{"FT_INVALID_HANDLE: On Linux, be sure to run as sudo"};
-    }
+	// FT_INVALID_HANDLE if not sudo
+	if (status == 2) {
+		throw TransportException{ "FT_INVALID_HANDLE: On Linux, be sure to run as sudo" };
+	}
 #endif
 
 	check(status, "FT_ListDevices");
 
-	
+
 	for (DWORD i = 0; i < nbConnectedDevices; i++)
 	{
-		Logger::print(std::format("{}: {}", i, ptrs[i]));
+		result.push_back(ptrs[i]);
 	}
-	
+
+	return result;
 
 }
 
 bool FTDITransport::open() {
 
-    int retry{2};
-    FT_STATUS status;
+	int retry{ 2 };
+	FT_STATUS status;
 
-    while(retry>0){
+	while (retry > 0) {
 
-    	status = FT_OpenEx(
-		    (PVOID)_serialno.c_str(),
-		    FT_OPEN_BY_SERIAL_NUMBER,
-		    &_handle
-	    );
+		status = FT_OpenEx(
+			(PVOID)_serialno.c_str(),
+			FT_OPEN_BY_SERIAL_NUMBER,
+			&_handle
+		);
 
 #ifdef __linux__
-        if(status == FT_OK){
-            retry = 0;
-        }
-        else if(status == FT_DEVICE_NOT_OPENED){
-            // if usbserial & ftdio_sio enabled
-            Logger::info("The device is probably being used by a kernel driver (ftdi_sio)", _serialno);
-            Logger::info("Trying to detach usb with serial {} from default kernel driver...", _serialno);
-            detach_device_from_ftdi_sio_kernel(_serialno);
-            Logger::info("Success!");
-        }
-        retry--;
+		if (status == FT_OK) {
+			retry = 0;
+		}
+		else if (status == FT_DEVICE_NOT_OPENED) {
+			// if usbserial & ftdio_sio enabled
+			Logger::info("The device is probably being used by a kernel driver (ftdi_sio)", _serialno);
+			Logger::info("Trying to detach usb with serial {} from default kernel driver...", _serialno);
+			detach_device_from_ftdi_sio_kernel(_serialno);
+			Logger::info("Success!");
+		}
+		retry--;
 #else
-        retry = 0;
+		retry = 0;
 #endif
 
-    }
+	}
 
 
 
@@ -154,7 +171,7 @@ uint32_t FTDITransport::read(uint8_t* data, size_t len)
 
 	return bytesRead;
 }
-uint32_t FTDITransport::write(const uint8_t * data, size_t len)
+uint32_t FTDITransport::write(const uint8_t* data, size_t len)
 {
 
 	ensureOpen();

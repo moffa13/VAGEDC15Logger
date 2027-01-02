@@ -1,7 +1,17 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
-// https://vite.dev/config/
+// The real C++ backend is expected on localhost:8080 (see PROTOCOL.md).
+// The dev server proxies /ws to it so the frontend can use a relative URL.
 export default defineConfig({
   plugins: [react()],
-})
+  base: './',
+  server: {
+    proxy: {
+      '/ws': {
+        target: 'ws://localhost:8080',
+        ws: true,
+      },
+    },
+  },
+});

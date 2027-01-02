@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/../Third-Party")
 
@@ -29,8 +29,15 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(crow)
 
+FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz)
+FetchContent_MakeAvailable(json)
+
 add_executable(VAGEDC15LoggerServer
     VAGEDC15LoggerServer.cpp
+    Identifiers.cpp
+    LiveSession.cpp
+    MapService.cpp
+    RequestHandler.cpp
     ${PROJECT_SOURCE_DIR}/common/Transport/FTDITransport.cpp
     version.h
 )
@@ -130,4 +137,5 @@ target_link_libraries(
         vagedc15loggercore
         vagedc15core
 	Crow::Crow
+    nlohmann_json::nlohmann_json
 )

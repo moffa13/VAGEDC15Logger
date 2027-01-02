@@ -7,6 +7,8 @@
 #endif
 
 #include "console_input.h"
+#include "LiveSession.h"
+#include "RequestHandler.h"
 #include "Core/MeasurementSelection.h"
 #include "EDC15/ECUMessageMapping.h"
 #include "EDC15/ECUReadRam.h"
@@ -23,15 +25,14 @@
 #include "version.h"
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <fstream>
 #include <memory>
 #include <optional>
 #include <ranges>
 #include <signal.h>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vagedc15/Core/CommandInterpreter.h>
@@ -43,17 +44,27 @@
 #include <vector>
 
 
-
 #define ECU_SPECIFIC_CONFIG_FILENAME_BASE "ecu_message_ram_mapping.txt"
 #define CONFIG_FILE "VAGEDC15Logger.cfg"
 #define CATALOG_FILENAME "message_numbers.txt"
 
 
-
 namespace {
 
     void printUsage(std::string_view errorMessage = "") {
-        return;
+        if (!errorMessage.empty()) {
+            Logger::error(errorMessage);
+            Logger::breakLine(1);
+        }
+        Logger::print("Usage: VAGEDC15LoggerServer.exe <command> [options]");
+        Logger::breakLine(1);
+        Logger::print("Commands:");
+        Logger::print("  start-server                                                    Starts the API used for websocket");
+
+        Logger::breakLine(1);
+        Logger::print("Examples:");
+        Logger::print("  VAGEDC15LoggerServer.exe start-server");
+
     }
 
     std::atomic_bool shouldClose = false;
@@ -85,19 +96,6 @@ namespace {
         bannerLine("by Moffa13 - moffa13.com");
         Logger::print(border);
         Logger::breakLine(1);
-    }
-
-    bool checkIfECUSupportsCustomHandler(kwp2000::CustomProtocol& customKWP2000) {
-        try {
-            customKWP2000.readRam(0x0000, 2);
-        }
-        catch (const ProtocolException& e) {
-            if (e.name == ProtocolException::ExceptionName::ERROR_RETURNED) {
-                return false;
-            }
-            throw;
-        }
-        return true;
     }
 
     /// <summary>
@@ -155,7 +153,12 @@ namespace {
     
 
     const std::vector<CommandInterpreter::CommandSpec> specs{
-     
+        {
+            .name = "start-server",
+            .flags = {},
+            .valued = {},
+            .freeArgsError = "start-server takes no argument",
+        }
     };
 }
 
@@ -166,6 +169,7 @@ extern "C" {
         }
     }
 }
+
 
 int main(int argc, char* argv[])
 {
@@ -183,7 +187,6 @@ int main(int argc, char* argv[])
 #else
         Logger::level = Logger::Level::Debug;
 #endif
-
 
 
         // The timing params to use with the KWP2000 protocol,
@@ -212,7 +215,64 @@ int main(int argc, char* argv[])
         const CommandInterpreter::CommandSpec* commandSpec = interpreter.getCommandSpec();
         const bool needsInterface = std::ranges::find(commandSpec->valued, "interface") != commandSpec->valued.end();
 
-      
+        if (interpreter.isCommand("start-server")) {
+
+
+            // Declared before the app because the websocket handlers use it
+            LiveSession live{ timingParams };
+
+            crow::SimpleApp app;
+
+            CROW_WEBSOCKET_ROUTE(app, "/ws")
+                .onopen([&live](crow::websocket::connection& conn) {
+                    // Also sends the current status to the new client
+                    live.addClient(conn);
+                })
+                .onclose([&live](crow::websocket::connection& conn, const std::string&, uint16_t) {
+                    live.removeClient(conn);
+                })
+                .onmessage([&live](crow::websocket::connection& conn, const std::string& data, bool isBinary) {
+                    if (isBinary) {
+                        return;
+                    }
+
+                    const auto req = crow::json::load(data);
+                    if (!req || !req.has("id") || !req.has("method")) {
+                        return;
+                    }
+
+                    conn.send_text(handleRequest(req, live).dump());
+                });
+
+            // Only accept connections from this machine
+            app.bindaddr("127.0.0.1").port(18080).run();
+
+            // Crow handles CTRL+C itself, so run() returns when the user exits
+            live.shutdown();
+
+            return 0;
+        }else {
+            // Only reachable if a command is in commandSpecs() but has no branch here
+            printUsage(std::format("command '{}' is not implemented", *interpreter.getCommand()));
+            return 1;
+        }
+
+        std::shared_ptr<FTDITransport> ftdi;
+
+        // Make sure the interface is OK if needed
+        if (needsInterface) {
+
+            if (interpreter.hasOption("interface") && interpreter.optionHasValue("interface")) {
+                ftdi = std::make_shared<FTDITransport>(std::string{ *interpreter.getOption("interface") }, 9600);
+                ftdi->open();
+                Logger::info("Successfully connected to FTDI interface");
+            }
+            else {
+                printUsage("No interface specified");
+                return 1;
+            }
+
+        }
 
         
 
